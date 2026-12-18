@@ -3542,6 +3542,142 @@ MANUAL = {
 }
 
 
+TR['en'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        "With two-factor authentication you need an app password, which you create in your provider's account settings. Otherwise use your normal password.",
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        "If necessary, turn on IMAP access in your provider's webmail. With two-factor authentication, use an app password.",
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail only works via Proton Mail Bridge (Proton Mail Plus or higher). Start Bridge and enter the password shown there.',
+    'Port:':
+        'Port:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, other ports = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Austria)',
+})
+
+TR['fr'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        "Avec la double authentification, il faut un mot de passe d'application, à créer dans les paramètres du compte de votre fournisseur. Sinon, votre mot de passe habituel.",
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        "Si nécessaire, activez l'accès IMAP dans le webmail de votre fournisseur. Avec la double authentification, utilisez un mot de passe d'application.",
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail fonctionne uniquement via Proton Mail Bridge (à partir de Proton Mail Plus). Lancez Bridge et saisissez ici le mot de passe affiché.',
+    'Port:':
+        'Port :',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, autres ports = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Autriche)',
+})
+
+TR['es'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        'Con verificación en dos pasos necesita una contraseña de aplicación, que se crea en los ajustes de la cuenta de su proveedor. Si no, su contraseña normal.',
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        'Si hace falta, active el acceso IMAP en el webmail de su proveedor. Con verificación en dos pasos, use una contraseña de aplicación.',
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail solo funciona con Proton Mail Bridge (desde Proton Mail Plus). Inicie Bridge e introduzca aquí la contraseña que muestra.',
+    'Port:':
+        'Puerto:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, otros puertos = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Austria)',
+})
+
+TR['it'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        "Con la verifica in due passaggi serve una password per le app, da creare nelle impostazioni dell'account del provider. Altrimenti la password normale.",
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        "Se necessario, attiva l'accesso IMAP nella webmail del provider. Con la verifica in due passaggi usa una password per le app.",
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail funziona solo tramite Proton Mail Bridge (da Proton Mail Plus). Avvia Bridge e inserisci qui la password mostrata.',
+    'Port:':
+        'Porta:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, altre porte = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Austria)',
+})
+
+TR['pt'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        'Com verificação em dois passos precisa de uma palavra-passe de aplicação, criada nas definições da conta do seu fornecedor. Caso contrário, a sua palavra-passe normal.',
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        'Se necessário, ative o acesso IMAP no webmail do fornecedor. Com verificação em dois passos, use uma palavra-passe de aplicação.',
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'O Proton Mail só funciona através do Proton Mail Bridge (a partir do Proton Mail Plus). Inicie o Bridge e introduza aqui a palavra-passe indicada.',
+    'Port:':
+        'Porta:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, outras portas = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Áustria)',
+})
+
+TR['nl'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        'Met tweestapsverificatie hebt u een app-wachtwoord nodig, dat u in de accountinstellingen van uw provider aanmaakt. Anders uw normale wachtwoord.',
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        'Schakel zo nodig IMAP-toegang in via de webmail van uw provider. Met tweestapsverificatie: gebruik een app-wachtwoord.',
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail werkt alleen via Proton Mail Bridge (vanaf Proton Mail Plus). Start Bridge en voer hier het daar getoonde wachtwoord in.',
+    'Port:':
+        'Poort:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, andere poorten = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Oostenrijk)',
+})
+
+TR['pl'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        'Przy weryfikacji dwuetapowej potrzebne jest hasło aplikacji, które tworzysz w ustawieniach konta u dostawcy. W przeciwnym razie zwykłe hasło.',
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        'W razie potrzeby włącz dostęp IMAP w poczcie WWW dostawcy. Przy weryfikacji dwuetapowej użyj hasła aplikacji.',
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail działa tylko przez Proton Mail Bridge (od Proton Mail Plus). Uruchom Bridge i wpisz tutaj wyświetlone tam hasło.',
+    'Port:':
+        'Port:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, inne porty = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Austria)',
+})
+
+TR['ru'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        'При двухфакторной защите нужен пароль приложения, который создаётся в настройках аккаунта у провайдера. Иначе — обычный пароль.',
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        'При необходимости включите доступ по IMAP в веб-почте провайдера. При двухфакторной защите используйте пароль приложения.',
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        'Proton Mail работает только через Proton Mail Bridge (тариф Proton Mail Plus и выше). Запустите Bridge и введите показанный там пароль.',
+    'Port:':
+        'Порт:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, другие порты = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Австрия)',
+})
+
+TR['tr'].update({
+    'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.':
+        'İki adımlı doğrulamada, sağlayıcınızın hesap ayarlarında oluşturacağınız bir uygulama şifresi gerekir. Aksi halde normal şifreniz.',
+    'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.':
+        'Gerekirse sağlayıcınızın web postasında IMAP erişimini açın. İki adımlı doğrulamada uygulama şifresi kullanın.',
+    'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.':
+        "Proton Mail yalnızca Proton Mail Bridge ile çalışır (Proton Mail Plus ve üzeri). Bridge'i başlatın ve orada gösterilen şifreyi buraya girin.",
+    'Port:':
+        'Port:',
+    '993 = SSL/TLS, andere Ports = STARTTLS':
+        '993 = SSL/TLS, diğer portlar = STARTTLS',
+    'A1 (Österreich)':
+        'A1 (Avusturya)',
+})
+
+
 LEGAL = {
     'de': {
         'eula_title': 'Lizenzvertrag (Endbenutzer)',

@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "Anhang-Drucker"
-APP_VERSION = "2.1"
+APP_VERSION = "2.2"
 TRIAL_DAYS = 3
 SHOP_URL = ""  # z. B. Link zur Verkaufsseite; leer = kein Kaufen-Knopf
 COPYRIGHT_HOLDER = "N0VA49"
@@ -290,29 +290,60 @@ def unprotect_secret(stored):
 # IMAP (Gmail mit App-Passwort, GMX, WEB.DE, T-Online, IONOS, …)
 # --------------------------------------------------------------------------
 # Name -> (Server, Port, Hinweis)
+# Name -> (Server, Port, Hinweis, Domains für die automatische Erkennung)
+# Port 993 = SSL/TLS, andere Ports (z. B. 143, 1143) = STARTTLS
 PROVIDERS = [
-    ("Gmail / Google Workspace", "imap.gmail.com", 993,
-     "Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): "
-     "Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. "
-     "Das 16-stellige Passwort hier eintragen."),
-    ("GMX", "imap.gmx.net", 993,
-     "Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. "
-     "Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden."),
-    ("WEB.DE", "imap.web.de", 993,
-     "Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. "
-     "Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden."),
-    ("T-Online", "secureimap.t-online.de", 993,
-     "Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen."),
-    ("IONOS (1&1)", "imap.ionos.de", 993, "Ihr normales Passwort des E-Mail-Postfachs."),
-    ("STRATO", "imap.strato.de", 993, "Ihr normales Passwort des E-Mail-Postfachs."),
-    ("Yahoo Mail", "imap.mail.yahoo.com", 993,
-     "Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen."),
-    ("iCloud Mail", "imap.mail.me.com", 993,
-     "Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen."),
-    ("Anderer Anbieter (IMAP)", "", 993,
-     "Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). "
-     "Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr."),
+    ('Gmail / Google Workspace', 'imap.gmail.com', 993, 'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.', 'gmail.com googlemail.com'),
+    ('GMX', 'imap.gmx.net', 993, 'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.', 'gmx.de gmx.net gmx.at gmx.ch'),
+    ('WEB.DE', 'imap.web.de', 993, 'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.', 'web.de'),
+    ('T-Online / Telekom', 'secureimap.t-online.de', 993, 'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.', 't-online.de magenta.de'),
+    ('freenet', 'mx.freenet.de', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'freenet.de'),
+    ('IONOS (1&1)', 'imap.ionos.de', 993, 'Ihr normales Passwort des E-Mail-Postfachs.', 'online.de onlinehome.de'),
+    ('STRATO', 'imap.strato.de', 993, 'Ihr normales Passwort des E-Mail-Postfachs.', ''),
+    ('Vodafone / Arcor', 'imap.vodafonemail.de', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'vodafonemail.de arcor.de'),
+    ('mail.de', 'imap.mail.de', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'mail.de'),
+    ('Posteo', 'posteo.de', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'posteo.de posteo.net'),
+    ('mailbox.org', 'imap.mailbox.org', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'mailbox.org'),
+    ('1blu', 'imap.1blu.de', 993, 'Ihr normales Passwort des E-Mail-Postfachs.', ''),
+    ('Hetzner', 'mail.your-server.de', 993, 'Ihr normales Passwort des E-Mail-Postfachs.', ''),
+    ('Hostinger', 'imap.hostinger.com', 993, 'Ihr normales Passwort des E-Mail-Postfachs.', ''),
+    ('A1 (Österreich)', 'securemail.a1.net', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'aon.at a1.net'),
+    ('Bluewin / Swisscom', 'imaps.bluewin.ch', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'bluewin.ch'),
+    ('mail.com', 'imap.mail.com', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'mail.com email.com usa.com post.com'),
+    ('Yahoo Mail', 'imap.mail.yahoo.com', 993, 'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.', 'yahoo.com yahoo.de yahoo.fr yahoo.co.uk yahoo.it yahoo.es ymail.com'),
+    ('AOL Mail', 'imap.aol.com', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'aol.com aol.de'),
+    ('iCloud Mail', 'imap.mail.me.com', 993, 'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.', 'icloud.com me.com mac.com'),
+    ('Zoho Mail (EU)', 'imap.zoho.eu', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'zohomail.eu'),
+    ('Zoho Mail', 'imap.zoho.com', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'zoho.com zohomail.com'),
+    ('Fastmail', 'imap.fastmail.com', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'fastmail.com fastmail.fm'),
+    ('Proton Mail (Bridge)', '127.0.0.1', 1143, 'Proton Mail geht nur über die Proton Mail Bridge (ab Proton Mail Plus). Bridge starten und das dort angezeigte Passwort hier eintragen.', 'proton.me protonmail.com pm.me'),
+    ('Orange', 'imap.orange.fr', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'orange.fr wanadoo.fr'),
+    ('Free', 'imap.free.fr', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'free.fr'),
+    ('SFR', 'imap.sfr.fr', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'sfr.fr neuf.fr'),
+    ('La Poste', 'imap.laposte.net', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'laposte.net'),
+    ('Libero', 'imapmail.libero.it', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'libero.it'),
+    ('Virgilio', 'in.virgilio.it', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'virgilio.it'),
+    ('KPN', 'imap.kpnmail.nl', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'kpnmail.nl planet.nl'),
+    ('Ziggo', 'imap.ziggo.nl', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'ziggo.nl'),
+    ('WP Poczta', 'imap.wp.pl', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'wp.pl'),
+    ('Onet Poczta', 'imap.poczta.onet.pl', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'onet.pl op.pl'),
+    ('Interia', 'poczta.interia.pl', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'interia.pl'),
+    ('o2.pl', 'poczta.o2.pl', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'o2.pl tlen.pl'),
+    ('Seznam', 'imap.seznam.cz', 993, 'Falls nötig, im Webmail des Anbieters den IMAP-Zugriff einschalten. Mit 2-Faktor-Schutz ein App-Passwort verwenden.', 'seznam.cz'),
+    ('Yandex Mail', 'imap.yandex.com', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'yandex.ru yandex.com ya.ru'),
+    ('Mail.ru', 'imap.mail.ru', 993, 'Mit 2-Faktor-Schutz brauchen Sie ein App-Passwort, das Sie in den Kontoeinstellungen Ihres Anbieters erzeugen. Sonst Ihr normales Passwort.', 'mail.ru inbox.ru list.ru bk.ru'),
+    ('Anderer Anbieter (IMAP)', '', 993, 'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.', ''),
 ]
+
+
+def provider_for_email(addr):
+    dom = addr.rsplit("@", 1)[-1].strip().lower()
+    for i, p in enumerate(PROVIDERS):
+        if dom and dom in p[4].split():
+            return i
+    return None
+
+
 INTERESTING_BS = ('"application" "pdf"', '"image" "jpeg"', '"image" "jpg"', '"image" "png"',
                   '"application" "octet-stream"', '.pdf"', '.jpg"', '.jpeg"', '.png"')
 TEXT_MIME = ("text/plain", "text/html")
@@ -401,8 +432,17 @@ class ImapMail:
     def connect(self, host, port, user, password, folder):
         self.close()
         try:
-            conn = imaplib.IMAP4_SSL(host, port, timeout=30)
-        except (socket.gaierror, OSError) as e:
+            if int(port) == 993:
+                conn = imaplib.IMAP4_SSL(host, port, timeout=30)
+            else:
+                import ssl
+                conn = imaplib.IMAP4(host, port, timeout=30)
+                ctx = ssl.create_default_context()
+                if host in ("127.0.0.1", "localhost"):  # z. B. Proton Mail Bridge (eigenes Zertifikat)
+                    ctx.check_hostname = False
+                    ctx.verify_mode = ssl.CERT_NONE
+                conn.starttls(ssl_context=ctx)
+        except (socket.gaierror, OSError, imaplib.IMAP4.error) as e:
             raise RuntimeError(_("Server {server} nicht erreichbar ({fehler}).").format(server=f"{host}:{port}", fehler=e))
         try:
             conn.login(user, password)
@@ -1302,7 +1342,8 @@ class AccountDialog(QDialog):
         form.addRow(_("E-Mail-Adresse:"), self.ed_user)
         form.addRow(_("Passwort:"), self.ed_pw)
         form.addRow(_("IMAP-Server:"), self.ed_host)
-        form.addRow(_("Port (SSL):"), self.sp_port)
+        form.addRow(_("Port:"), self.sp_port)
+        self.sp_port.setToolTip(_("993 = SSL/TLS, andere Ports = STARTTLS"))
         form.addRow(_("Ordner:"), self.ed_folder)
         form.addRow("", self.btn_cred)
         self.form = form
@@ -1320,6 +1361,7 @@ class AccountDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
         self.cmb.currentIndexChanged.connect(self.on_provider)
+        self.ed_user.editingFinished.connect(self.on_user_done)
         # Vorauswahl
         if acc.get("mode") == "gmail_api":
             self.cmb.setCurrentIndex(len(PROVIDERS))
@@ -1345,12 +1387,17 @@ class AccountDialog(QDialog):
                                 "(Eintrag „Gmail / Google Workspace“) geht es einfacher.")
                               + (("\n\n" + _("credentials.json ist vorhanden.")) if find_credentials() else ""))
             return
-        name, host, port, hint = PROVIDERS[self.cmb.currentIndex()]
+        name, host, port, hint, _doms = PROVIDERS[self.cmb.currentIndex()]
         if host and not keep:
             self.ed_host.setText(host)
             self.sp_port.setValue(port)
         self.ed_host.setReadOnly(bool(host))
         self.hint.setText(_(hint))
+
+    def on_user_done(self):
+        idx = provider_for_email(self.ed_user.text())
+        if idx is not None and idx != self.cmb.currentIndex():
+            self.cmb.setCurrentIndex(idx)
 
     def on_cred(self):
         path, _x = QFileDialog.getOpenFileName(self, _("credentials.json auswählen …"), os.path.expanduser("~"),
