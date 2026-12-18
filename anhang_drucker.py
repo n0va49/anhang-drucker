@@ -20,9 +20,10 @@ from datetime import datetime
 from email.utils import parseaddr, parsedate_to_datetime
 
 from PySide6.QtCore import (QObject, QRunnable, QThreadPool, QTimer, Qt,
-                            QUrl, Signal, QRectF)
+                            QUrl, Signal, QRectF, QByteArray, QUrlQuery)
 from PySide6.QtGui import (QDesktopServices, QImage, QImageReader, QPainter, QAction,
-                           QShortcut, QKeySequence, QTextDocument, QFont, QPageLayout)
+                           QShortcut, QKeySequence, QTextDocument, QFont, QPageLayout,
+                           QIcon, QPixmap, QPalette, QColor)
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrinterInfo
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QComboBox, QDialog, QDialogButtonBox, QFileDialog,
@@ -30,15 +31,22 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QHeaderView, QLabel, QLineEdit, QMainWindow,
                                QMessageBox, QPushButton, QSpinBox,
                                QStatusBar, QTableWidget, QTableWidgetItem,
-                               QVBoxLayout, QWidget, QGroupBox, QSizePolicy)
+                               QVBoxLayout, QWidget, QGroupBox, QSizePolicy,
+                               QSystemTrayIcon, QMenu, QTextBrowser, QStyleFactory)
 
 import lizenz
+import sprachen
+from icon_data import ICON_PNG
+from sprachen import _
 
 APP_NAME = "Anhang-Drucker"
-APP_VERSION = "2.0"
-TRIAL_DAYS = 14
+APP_VERSION = "2.1"
+TRIAL_DAYS = 3
 SHOP_URL = ""  # z. B. Link zur Verkaufsseite; leer = kein Kaufen-Knopf
-SUPPORT_EMAIL = ""  # z. B. support@deine-domain.de
+try:
+    from kontakt import SUPPORT_EMAIL  # wird beim Bauen aus der GitHub-Variable SUPPORT_EMAIL erzeugt
+except ImportError:
+    SUPPORT_EMAIL = ""
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 STATE_VERSION = 2
 MIN_TEXT_IMAGE = 15 * 1024  # kleinere Bilder im Text gelten als Logo/Symbol
@@ -383,7 +391,7 @@ class ImapMail:
     def login(self, interactive=True):
         acc = self.account()
         if acc.get("mode") != "imap" or not acc.get("host"):
-            raise RuntimeError("Kein E-Mail-Konto eingerichtet.")
+            raise RuntimeError(_("Kein E-Mail-Konto eingerichtet."))
         self.connect(acc["host"], int(acc.get("port") or 993), acc["user"],
                      unprotect_secret(acc.get("password")), acc.get("folder") or "INBOX")
         return self.email
@@ -393,18 +401,18 @@ class ImapMail:
         try:
             conn = imaplib.IMAP4_SSL(host, port, timeout=30)
         except (socket.gaierror, OSError) as e:
-            raise RuntimeError(f"Server {host}:{port} nicht erreichbar ({e}).")
+            raise RuntimeError(_("Server {server} nicht erreichbar ({fehler}).").format(server=f"{host}:{port}", fehler=e))
         try:
             conn.login(user, password)
         except imaplib.IMAP4.error as e:
             raise RuntimeError(
-                "Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
-                "und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.\n\n(Server: "
+                _("Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
+                  "und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.") + "\n\n(Server: "
                 + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
         typ, data = conn.select(_imap_quote(folder), readonly=True)
         if typ != "OK":
             conn.logout()
-            raise RuntimeError(f"Ordner „{folder}“ nicht gefunden.")
+            raise RuntimeError(_("Ordner „{ordner}“ nicht gefunden.").format(ordner=folder))
         typ, data = conn.response("UIDVALIDITY")
         self.uidvalidity = (data[0].decode() if data and data[0] else "0")
         self.conn, self.email, self.folder = conn, user, folder
@@ -494,7 +502,7 @@ class ImapMail:
                 meta, raw = item[0], item[1]
                 break
         if raw is None:
-            raise RuntimeError("E-Mail nicht mehr auf dem Server gefunden.")
+            raise RuntimeError(_("E-Mail nicht mehr auf dem Server gefunden."))
         msg = email.message_from_bytes(raw, policy=email.policy.default)
         ts = 0
         tup = imaplib.Internaldate2tuple(meta)
@@ -511,7 +519,7 @@ class ImapMail:
                 "payload": mime_to_payload(msg)}
 
     def download_attachment(self, msg_id, att_id):
-        msg, _ = self._fetch(self._uid(msg_id))
+        msg, _ts = self._fetch(self._uid(msg_id))
         return find_part(msg, att_id).get_payload(decode=True) or b""
 
 
@@ -795,13 +803,13 @@ def print_files(printer, files, auto_rotate=True, grayscale=False):
                 reader.setAutoTransform(True)
                 img = reader.read()
                 if img.isNull():
-                    raise RuntimeError(f"Bild konnte nicht gelesen werden: {os.path.basename(src)}")
+                    raise RuntimeError(_("Bild konnte nicht gelesen werden: {datei}").format(datei=os.path.basename(src)))
                 w_pt, h_pt = img.width(), img.height()
 
             _set_orientation_for(printer, w_pt, h_pt, auto_rotate)
             if not started:
                 if not painter.begin(printer):
-                    raise RuntimeError("Drucker konnte nicht gestartet werden.")
+                    raise RuntimeError(_("Drucker konnte nicht gestartet werden."))
                 started = True
             else:
                 printer.newPage()
@@ -863,6 +871,223 @@ class Worker(QRunnable):
 
 
 
+
+# --------------------------------------------------------------------------
+# Darstellung, Autostart, Symbol
+# --------------------------------------------------------------------------
+FONT_SIZES = {"normal": 9, "gross": 11, "sehr_gross": 13}
+
+
+def app_icon():
+    pm = QPixmap()
+    pm.loadFromData(QByteArray(base64.b64decode("".join(ICON_PNG) if isinstance(ICON_PNG, tuple) else ICON_PNG)), "PNG")
+    return QIcon(pm)
+
+
+def dark_palette():
+    p = QPalette()
+    base, window, text = QColor(37, 37, 38), QColor(45, 45, 48), QColor(230, 230, 230)
+    p.setColor(QPalette.Window, window)
+    p.setColor(QPalette.WindowText, text)
+    p.setColor(QPalette.Base, base)
+    p.setColor(QPalette.AlternateBase, QColor(55, 55, 58))
+    p.setColor(QPalette.ToolTipBase, window)
+    p.setColor(QPalette.ToolTipText, text)
+    p.setColor(QPalette.Text, text)
+    p.setColor(QPalette.Button, window)
+    p.setColor(QPalette.ButtonText, text)
+    p.setColor(QPalette.BrightText, QColor(255, 80, 80))
+    p.setColor(QPalette.Link, QColor(100, 170, 255))
+    p.setColor(QPalette.Highlight, QColor(25, 118, 210))
+    p.setColor(QPalette.HighlightedText, QColor(255, 255, 255))
+    p.setColor(QPalette.PlaceholderText, QColor(150, 150, 150))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        p.setColor(QPalette.Disabled, role, QColor(120, 120, 120))
+    return p
+
+
+def system_is_dark():
+    try:
+        return QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+    except Exception:
+        return False
+
+
+def apply_appearance(app, settings):
+    app.setStyle(QStyleFactory.create("Fusion"))
+    theme = settings.get("theme", "light")
+    dark = theme == "dark" or (theme == "system" and system_is_dark())
+    app.setPalette(dark_palette() if dark else app.style().standardPalette())
+    f = app.font()
+    f.setPointSize(FONT_SIZES.get(settings.get("font_size", "normal"), 9))
+    app.setFont(f)
+
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "AnhangDrucker"
+
+
+def own_command(extra_args=()):
+    if getattr(sys, "frozen", False):
+        parts = [sys.executable]
+    else:
+        parts = [sys.executable, os.path.abspath(__file__)]
+    return parts + list(extra_args)
+
+
+def set_autostart(enabled, hidden):
+    if os.name != "nt":
+        return
+    import subprocess
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if enabled:
+            cmd = subprocess.list2cmdline(own_command(["--minimiert"] if hidden else []))
+            winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, cmd)
+        else:
+            try:
+                winreg.DeleteValue(k, RUN_NAME)
+            except FileNotFoundError:
+                pass
+
+
+def restart_program():
+    from PySide6.QtCore import QProcess
+    cmd = own_command()
+    QProcess.startDetached(cmd[0], cmd[1:])
+    QApplication.instance().quit()
+
+
+# --------------------------------------------------------------------------
+# Einstellungen, Hilfe
+# --------------------------------------------------------------------------
+class SettingsDialog(QDialog):
+    def __init__(self, parent, settings):
+        super().__init__(parent)
+        self.settings = settings
+        self.setWindowTitle(APP_NAME + " – " + _("Einstellungen"))
+        self.setMinimumWidth(640)
+        lay = QVBoxLayout(self)
+
+        g1 = QGroupBox(_("Darstellung"))
+        f1 = QFormLayout(g1)
+        self.cmb_lang = QComboBox()
+        for code, name in sprachen.LANGUAGES:
+            self.cmb_lang.addItem(name, code)
+        self.cmb_lang.setCurrentIndex(max(0, self.cmb_lang.findData(sprachen.current_language())))
+        self.cmb_theme = QComboBox()
+        for key, label in (("light", _("Hell")), ("dark", _("Dunkel")), ("system", _("Wie Windows"))):
+            self.cmb_theme.addItem(label, key)
+        self.cmb_theme.setCurrentIndex(max(0, self.cmb_theme.findData(settings.get("theme", "light"))))
+        self.cmb_font = QComboBox()
+        for key, label in (("normal", _("Normal")), ("gross", _("Groß")), ("sehr_gross", _("Sehr groß"))):
+            self.cmb_font.addItem(label, key)
+        self.cmb_font.setCurrentIndex(max(0, self.cmb_font.findData(settings.get("font_size", "normal"))))
+        f1.addRow(_("Sprache:"), self.cmb_lang)
+        f1.addRow(_("Design:"), self.cmb_theme)
+        f1.addRow(_("Schriftgröße:"), self.cmb_font)
+        lay.addWidget(g1)
+
+        g2 = QGroupBox(_("Allgemein"))
+        v2 = QVBoxLayout(g2)
+        self.cb_autostart = QCheckBox(_("Mit Windows starten"))
+        self.cb_autostart.setChecked(settings.get("autostart", False))
+        self.cb_hidden = QCheckBox(_("Beim Windows-Start nur im Infobereich (neben der Uhr) starten"))
+        self.cb_hidden.setChecked(settings.get("autostart_hidden", True))
+        self.cb_tray = QCheckBox(_("Beim Schließen im Infobereich weiterlaufen"))
+        self.cb_tray.setChecked(settings.get("close_to_tray", False))
+        self.cb_notify = QCheckBox(_("Hinweis anzeigen, wenn neue Anhänge eingehen"))
+        self.cb_notify.setChecked(settings.get("notify", True))
+        self.cb_autostart.toggled.connect(self.cb_hidden.setEnabled)
+        self.cb_hidden.setEnabled(self.cb_autostart.isChecked())
+        if os.name != "nt":
+            self.cb_autostart.setEnabled(False)
+            self.cb_hidden.setEnabled(False)
+        v2.addWidget(self.cb_autostart)
+        hid = QHBoxLayout()
+        hid.addSpacing(22)
+        hid.addWidget(self.cb_hidden)
+        v2.addLayout(hid)
+        v2.addWidget(self.cb_tray)
+        v2.addWidget(self.cb_notify)
+        lay.addWidget(g2)
+
+        bb = QDialogButtonBox()
+        bb.addButton(_("Speichern"), QDialogButtonBox.AcceptRole)
+        bb.addButton(_("Abbrechen"), QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.on_ok)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.lang_changed = False
+
+    def on_ok(self):
+        s = self.settings
+        new_lang = self.cmb_lang.currentData()
+        self.lang_changed = new_lang != sprachen.current_language()
+        s["language"] = new_lang
+        s["theme"] = self.cmb_theme.currentData()
+        s["font_size"] = self.cmb_font.currentData()
+        s["autostart"] = self.cb_autostart.isChecked()
+        s["autostart_hidden"] = self.cb_hidden.isChecked()
+        s["close_to_tray"] = self.cb_tray.isChecked()
+        s["notify"] = self.cb_notify.isChecked()
+        try:
+            set_autostart(s["autostart"], s["autostart_hidden"])
+        except Exception as e:
+            QMessageBox.warning(self, APP_NAME, _("Autostart konnte nicht geändert werden:") + f"\n{e}")
+        save_json(SETTINGS_FILE(), s)
+        self.accept()
+
+
+def manual_html():
+    import html as h
+    parts = [f"<h2>{h.escape(APP_NAME)} – {h.escape(_('Bedienungsanleitung'))}</h2>"]
+    for head, bullets in sprachen.manual():
+        parts.append(f"<h3>{h.escape(head)}</h3><ul>")
+        parts += [f"<li>{h.escape(b)}</li>" for b in bullets]
+        parts.append("</ul>")
+    if SUPPORT_EMAIL:
+        parts.append(f"<hr><p><b>{h.escape(_('Support:'))}</b> {h.escape(SUPPORT_EMAIL)}</p>")
+    return "".join(parts)
+
+
+class HelpDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle(APP_NAME + " – " + _("Bedienungsanleitung"))
+        self.resize(720, 640)
+        lay = QVBoxLayout(self)
+        tb = QTextBrowser()
+        tb.setOpenExternalLinks(True)
+        tb.setHtml(manual_html())
+        lay.addWidget(tb)
+        bb = QDialogButtonBox()
+        if SUPPORT_EMAIL:
+            b_sup = bb.addButton(_("Support kontaktieren …"), QDialogButtonBox.ActionRole)
+            b_sup.clicked.connect(lambda: open_support_mail(parent))
+        bb.addButton(_("Schließen"), QDialogButtonBox.RejectRole)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+
+def open_support_mail(win):
+    """Öffnet das Standard-Mailprogramm mit vorausgefüllter Support-Anfrage."""
+    import platform
+    lic = getattr(win, "lic", None)
+    body = (f"\n\n\n-----\n{APP_NAME} {APP_VERSION}\n"
+            f"Windows: {platform.platform()}\n"
+            f"{lic.label() if lic else ''}\n")
+    url = QUrl()
+    url.setScheme("mailto")
+    url.setPath(SUPPORT_EMAIL)
+    q = QUrlQuery()
+    q.addQueryItem("subject", f"{APP_NAME} {APP_VERSION} – Support")
+    q.addQueryItem("body", body)
+    url.setQuery(q)
+    if not QDesktopServices.openUrl(url):
+        QApplication.clipboard().setText(SUPPORT_EMAIL)
+        QMessageBox.information(win, APP_NAME, _("Support:") + " " + SUPPORT_EMAIL)
+
 # --------------------------------------------------------------------------
 # Lizenz und Testphase
 # --------------------------------------------------------------------------
@@ -872,7 +1097,7 @@ class LicenseState:
         self.name = None
         if self.data.get("key"):
             try:
-                self.name, _ = lizenz.pruefen(self.data["key"])
+                self.name, _d = lizenz.pruefen(self.data["key"])
             except lizenz.LizenzFehler:
                 self.name = None
         first = self._first_start()
@@ -911,7 +1136,7 @@ class LicenseState:
         return self.licensed or self.trial_left > 0
 
     def activate(self, key):
-        name, _ = lizenz.pruefen(key)
+        name, _d = lizenz.pruefen(key)
         self.data["key"] = key.strip()
         save_json(LICENSE_FILE(), self.data)
         self.name = name
@@ -919,17 +1144,18 @@ class LicenseState:
 
     def label(self):
         if self.licensed:
-            return f"Lizenziert für: {self.name}"
+            return _("Lizenziert für: {name}").format(name=self.name)
         if self.trial_left > 0:
-            return f"Testversion: noch {self.trial_left} Tag{'e' if self.trial_left != 1 else ''}"
-        return "Testphase abgelaufen"
+            return (_("Testversion: noch 1 Tag") if self.trial_left == 1 else
+                    _("Testversion: noch {n} Tage").format(n=self.trial_left))
+        return _("Testphase abgelaufen")
 
 
 class LicenseDialog(QDialog):
     def __init__(self, parent, lic):
         super().__init__(parent)
         self.lic = lic
-        self.setWindowTitle(f"{APP_NAME} – Lizenz")
+        self.setWindowTitle(APP_NAME + " – " + _("Lizenz"))
         self.setMinimumWidth(520)
         lay = QVBoxLayout(self)
         info = QLabel()
@@ -938,14 +1164,14 @@ class LicenseDialog(QDialog):
         info.setOpenExternalLinks(True)
         txt = f"<b>{lic.label()}</b><br><br>"
         if not lic.licensed:
-            txt += (f"Sie können {APP_NAME} {TRIAL_DAYS} Tage kostenlos und ohne Einschränkung testen. "
-                    "Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau "
-                    "funktionieren weiterhin.<br><br>")
+            txt += _("Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. "
+                     "Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau "
+                     "funktionieren weiterhin.").format(app=APP_NAME, n=TRIAL_DAYS) + "<br><br>"
             if SHOP_URL:
-                txt += f'Lizenz kaufen: <a href="{SHOP_URL}">{SHOP_URL}</a><br><br>'
+                txt += _("Lizenz kaufen:") + f' <a href="{SHOP_URL}">{SHOP_URL}</a><br><br>'
         if SUPPORT_EMAIL:
-            txt += f"Fragen: {SUPPORT_EMAIL}<br><br>"
-        txt += "Lizenzschlüssel hier einfügen:"
+            txt += _("Fragen:") + f' <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a><br><br>'
+        txt += _("Lizenzschlüssel hier einfügen:")
         info.setText(txt)
         lay.addWidget(info)
         self.ed = QPlainTextEdit()
@@ -955,8 +1181,8 @@ class LicenseDialog(QDialog):
             self.ed.setPlainText(lic.data["key"])
         lay.addWidget(self.ed)
         bb = QDialogButtonBox()
-        self.btn_ok = bb.addButton("Aktivieren", QDialogButtonBox.AcceptRole)
-        bb.addButton("Schließen", QDialogButtonBox.RejectRole)
+        self.btn_ok = bb.addButton(_("Aktivieren"), QDialogButtonBox.AcceptRole)
+        bb.addButton(_("Schließen"), QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.on_ok)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
@@ -967,7 +1193,7 @@ class LicenseDialog(QDialog):
         except lizenz.LizenzFehler as e:
             QMessageBox.warning(self, APP_NAME, str(e))
             return
-        QMessageBox.information(self, APP_NAME, f"Vielen Dank! {APP_NAME} ist jetzt lizenziert für:\n\n{name}")
+        QMessageBox.information(self, APP_NAME, _("Vielen Dank! {app} ist jetzt lizenziert für:").format(app=APP_NAME) + f"\n\n{name}")
         self.accept()
 
 
@@ -979,57 +1205,57 @@ class AccountDialog(QDialog):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle(f"{APP_NAME} – E-Mail-Konto einrichten")
+        self.setWindowTitle(APP_NAME + " – " + _("E-Mail-Konto einrichten"))
         self.setMinimumWidth(560)
         self.result_account = None
         acc = load_json(ACCOUNT_FILE(), {})
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.cmb = QComboBox()
-        for name, *_ in PROVIDERS:
-            self.cmb.addItem(name)
-        self.cmb.addItem(self.GMAIL_API)
+        for p in PROVIDERS:
+            self.cmb.addItem(_(p[0]))
+        self.cmb.addItem(_(self.GMAIL_API))
         self.ed_user = QLineEdit(acc.get("user", ""))
-        self.ed_user.setPlaceholderText("name@beispiel.de")
+        self.ed_user.setPlaceholderText(_("name@beispiel.de"))
         self.ed_pw = QLineEdit()
         self.ed_pw.setEchoMode(QLineEdit.Password)
-        self.ed_pw.setPlaceholderText("App-Passwort bzw. Passwort" + (" (gespeichert)" if acc.get("password") else ""))
+        self.ed_pw.setPlaceholderText(_("App-Passwort bzw. Passwort") + ((" " + _("(gespeichert)")) if acc.get("password") else ""))
         self.ed_host = QLineEdit(acc.get("host", ""))
         self.sp_port = QSpinBox()
         self.sp_port.setRange(1, 65535)
         self.sp_port.setValue(int(acc.get("port", 993)))
         self.ed_folder = QLineEdit(acc.get("folder", "INBOX"))
-        self.ed_folder.setToolTip("Ordner, der durchsucht wird. Standard: INBOX (Posteingang)")
-        self.btn_cred = QPushButton("credentials.json auswählen …")
+        self.ed_folder.setToolTip(_("Ordner, der durchsucht wird. Standard: INBOX (Posteingang)"))
+        self.btn_cred = QPushButton(_("credentials.json auswählen …"))
         self.btn_cred.clicked.connect(self.on_cred)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
-        self.hint.setStyleSheet("color: #444; background: #f4f4f4; padding: 8px; border-radius: 4px;")
-        form.addRow("Anbieter:", self.cmb)
-        form.addRow("E-Mail-Adresse:", self.ed_user)
-        form.addRow("Passwort:", self.ed_pw)
-        form.addRow("IMAP-Server:", self.ed_host)
-        form.addRow("Port (SSL):", self.sp_port)
-        form.addRow("Ordner:", self.ed_folder)
+        self.hint.setStyleSheet("background: palette(alternate-base); padding: 8px; border-radius: 4px;")
+        form.addRow(_("Anbieter:"), self.cmb)
+        form.addRow(_("E-Mail-Adresse:"), self.ed_user)
+        form.addRow(_("Passwort:"), self.ed_pw)
+        form.addRow(_("IMAP-Server:"), self.ed_host)
+        form.addRow(_("Port (SSL):"), self.sp_port)
+        form.addRow(_("Ordner:"), self.ed_folder)
         form.addRow("", self.btn_cred)
         self.form = form
         lay.addLayout(form)
         lay.addWidget(self.hint)
-        note = QLabel("Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. "
-                      "Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.")
+        note = QLabel(_("Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. "
+                        "Das Passwort wird verschlüsselt nur auf diesem PC gespeichert."))
         note.setWordWrap(True)
-        note.setStyleSheet("color: #666; font-size: 9pt;")
+        note.setStyleSheet("color: gray;")
         lay.addWidget(note)
         bb = QDialogButtonBox()
-        self.btn_test = bb.addButton("Verbindung prüfen und speichern", QDialogButtonBox.AcceptRole)
-        bb.addButton("Abbrechen", QDialogButtonBox.RejectRole)
+        self.btn_test = bb.addButton(_("Verbindung prüfen und speichern"), QDialogButtonBox.AcceptRole)
+        bb.addButton(_("Abbrechen"), QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.on_ok)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
         self.cmb.currentIndexChanged.connect(self.on_provider)
         # Vorauswahl
         if acc.get("mode") == "gmail_api":
-            self.cmb.setCurrentText(self.GMAIL_API)
+            self.cmb.setCurrentIndex(len(PROVIDERS))
         else:
             idx = next((i for i, p in enumerate(PROVIDERS) if p[1] and p[1] == acc.get("host")), None)
             if idx is None and acc.get("host"):
@@ -1038,35 +1264,35 @@ class AccountDialog(QDialog):
         self.on_provider(keep=bool(acc.get("host")))
 
     def is_api(self):
-        return self.cmb.currentText() == self.GMAIL_API
+        return self.cmb.currentIndex() == len(PROVIDERS)
 
-    def on_provider(self, *_, keep=False):
+    def on_provider(self, *_a, keep=False):
         api = self.is_api()
         for w in (self.ed_user, self.ed_pw, self.ed_host, self.sp_port, self.ed_folder):
             w.setVisible(not api)
             self.form.labelForField(w).setVisible(not api)
         self.btn_cred.setVisible(api)
         if api:
-            self.hint.setText("Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter "
-                              "Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort "
-                              "(Eintrag „Gmail / Google Workspace“) geht es einfacher."
-                              + ("\n\ncredentials.json ist vorhanden." if find_credentials() else ""))
+            self.hint.setText(_("Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter "
+                                "Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort "
+                                "(Eintrag „Gmail / Google Workspace“) geht es einfacher.")
+                              + (("\n\n" + _("credentials.json ist vorhanden.")) if find_credentials() else ""))
             return
         name, host, port, hint = PROVIDERS[self.cmb.currentIndex()]
         if host and not keep:
             self.ed_host.setText(host)
             self.sp_port.setValue(port)
         self.ed_host.setReadOnly(bool(host))
-        self.hint.setText(hint)
+        self.hint.setText(_(hint))
 
     def on_cred(self):
-        path, _ = QFileDialog.getOpenFileName(self, "credentials.json auswählen", os.path.expanduser("~"),
-                                              "JSON-Dateien (*.json)")
+        path, _x = QFileDialog.getOpenFileName(self, _("credentials.json auswählen …"), os.path.expanduser("~"),
+                                              _("JSON-Dateien (*.json)"))
         if not path:
             return
         data = load_json(path, None)
         if not data or "installed" not in data:
-            QMessageBox.warning(self, APP_NAME, "Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.")
+            QMessageBox.warning(self, APP_NAME, _("Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“."))
             return
         shutil.copyfile(path, CREDENTIALS_FILE())
         self.on_provider()
@@ -1074,7 +1300,7 @@ class AccountDialog(QDialog):
     def on_ok(self):
         if self.is_api():
             if not find_credentials():
-                QMessageBox.warning(self, APP_NAME, "Bitte zuerst die credentials.json auswählen.")
+                QMessageBox.warning(self, APP_NAME, _("Bitte zuerst die credentials.json auswählen."))
                 return
             acc = {"mode": "gmail_api"}
             save_json(ACCOUNT_FILE(), acc)
@@ -1088,7 +1314,7 @@ class AccountDialog(QDialog):
         if not pw and old.get("password") and old.get("user") == user and old.get("host") == host:
             pw = unprotect_secret(old["password"])
         if not (user and host and pw):
-            QMessageBox.warning(self, APP_NAME, "Bitte E-Mail-Adresse, Passwort und Server ausfüllen.")
+            QMessageBox.warning(self, APP_NAME, _("Bitte E-Mail-Adresse, Passwort und Server ausfüllen."))
             return
         folder = self.ed_folder.text().strip() or "INBOX"
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -1110,7 +1336,7 @@ class AccountDialog(QDialog):
 # --------------------------------------------------------------------------
 # Hauptfenster
 # --------------------------------------------------------------------------
-COLS = ["", "Datum", "Absender", "Betreff", "Datei", "Anhänge", "Typ", "Größe", "Gedruckt"]
+COLS = ["", "Datum", "Absender", "Betreff", "Datei", "Anhänge", "Typ", "Größe", "Gedruckt"]  # werden übersetzt
 
 
 class MainWindow(QMainWindow):
@@ -1131,24 +1357,30 @@ class MainWindow(QMainWindow):
             self.state["version"] = STATE_VERSION
         self.items = []  # angezeigte Anhänge
 
+        self.setWindowIcon(app_icon())
+        self._quitting = False
+        self._tray_hint_shown = False
+        self.build_menus()
+        self.build_tray()
+
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
 
         # --- Kopfzeile: Konto
         top = QHBoxLayout()
-        self.lbl_account = QLabel("Nicht angemeldet")
+        self.lbl_account = QLabel(_("Nicht angemeldet"))
         self.lbl_account.setStyleSheet("font-weight: bold;")
-        self.btn_login = QPushButton("Anmelden")
+        self.btn_login = QPushButton(_("Anmelden"))
         self.btn_login.clicked.connect(self.on_login)
-        self.btn_logout = QPushButton("Abmelden")
+        self.btn_logout = QPushButton(_("Abmelden"))
         self.btn_logout.clicked.connect(self.on_logout)
-        self.btn_account = QPushButton("E-Mail-Konto einrichten …")
+        self.btn_account = QPushButton(_("E-Mail-Konto einrichten …"))
         self.btn_account.clicked.connect(self.on_account)
         self.lbl_license = QLabel("")
-        self.btn_license = QPushButton("Lizenz …")
+        self.btn_license = QPushButton(_("Lizenz …"))
         self.btn_license.clicked.connect(self.on_license)
-        top.addWidget(QLabel("Konto:"))
+        top.addWidget(QLabel(_("Konto:")))
         top.addWidget(self.lbl_account)
         top.addStretch(1)
         top.addWidget(self.lbl_license)
@@ -1160,14 +1392,14 @@ class MainWindow(QMainWindow):
         root.addLayout(top)
 
         # --- Filter
-        filt = QGroupBox("Suche")
+        filt = QGroupBox(_("Suche"))
         fl = QHBoxLayout(filt)
         self.sp_days = QSpinBox()
         self.sp_days.setRange(1, 3650)
         self.sp_days.setValue(int(self.settings.get("days", 30)))
-        self.sp_days.setSuffix(" Tage")
+        self.sp_days.setSuffix(_(" Tage"))
         self.cb_types = {}
-        fl.addWidget(QLabel("Zeitraum: letzte"))
+        fl.addWidget(QLabel(_("Zeitraum: letzte")))
         fl.addWidget(self.sp_days)
         fl.addSpacing(12)
         for t in ("PDF", "JPEG", "PNG"):
@@ -1177,39 +1409,39 @@ class MainWindow(QMainWindow):
             self.cb_types[t] = cb
             fl.addWidget(cb)
         fl.addSpacing(12)
-        self.cb_hide_printed = QCheckBox("Gedruckte ausblenden")
+        self.cb_hide_printed = QCheckBox(_("Gedruckte ausblenden"))
         self.cb_hide_printed.setChecked(self.settings.get("hide_printed", False))
         self.cb_hide_printed.stateChanged.connect(self.refresh_table)
-        self.cb_hide_inline = QCheckBox("Eingebettete Bilder/Logos ausblenden")
+        self.cb_hide_inline = QCheckBox(_("Eingebettete Bilder/Logos ausblenden"))
         self.cb_hide_inline.setChecked(self.settings.get("hide_inline", True))
         self.cb_hide_inline.stateChanged.connect(self.refresh_table)
-        self.cb_header = QCheckBox("Kopffeld mitdrucken")
-        self.cb_header.setToolTip("Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail\n"
-                                  "mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken\n"
-                                  "(z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.")
+        self.cb_header = QCheckBox(_("Kopffeld mitdrucken"))
+        self.cb_header.setToolTip(_("Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail "
+                                    "mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken "
+                                    "(z. B. als Nachweis). Aus: nur die Bilder einzeln drucken."))
         self.cb_header.setChecked(self.settings.get("print_header", False))
-        self.cb_header.stateChanged.connect(lambda *_: self.load_cached_items())
+        self.cb_header.stateChanged.connect(lambda *_a: self.load_cached_items())
         fl.addWidget(self.cb_hide_printed)
         fl.addWidget(self.cb_hide_inline)
         fl.addWidget(self.cb_header)
         fl.addSpacing(12)
         self.ed_search = QLineEdit()
-        self.ed_search.setPlaceholderText("Filtern nach Absender, Betreff, Datei …")
+        self.ed_search.setPlaceholderText(_("Filtern nach Absender, Betreff, Datei …"))
         self.ed_search.textChanged.connect(self.refresh_table)
         fl.addWidget(self.ed_search, 1)
         root.addWidget(filt)
 
         # --- Aktualisieren-Zeile
         ref = QHBoxLayout()
-        self.btn_refresh = QPushButton("E-Mails jetzt abrufen")
+        self.btn_refresh = QPushButton(_("E-Mails jetzt abrufen"))
         self.btn_refresh.clicked.connect(self.on_refresh)
-        self.cb_auto = QCheckBox("Automatisch abrufen alle")
+        self.cb_auto = QCheckBox(_("Automatisch abrufen alle"))
         self.cb_auto.setChecked(self.settings.get("auto", True))
         self.sp_auto = QSpinBox()
         self.sp_auto.setRange(10, 86400)
         self.sp_auto.setSingleStep(10)
         self.sp_auto.setValue(int(self.settings.get("auto_sec", 60)))
-        self.sp_auto.setSuffix(" Sek.")
+        self.sp_auto.setSuffix(" " + _("Sek."))
         self.cb_auto.stateChanged.connect(self.update_timer)
         self.sp_auto.valueChanged.connect(self.update_timer)
         ref.addWidget(self.btn_refresh)
@@ -1223,7 +1455,7 @@ class MainWindow(QMainWindow):
 
         # --- Tabelle
         self.table = QTableWidget(0, len(COLS))
-        self.table.setHorizontalHeaderLabels(COLS)
+        self.table.setHorizontalHeaderLabels([_(c) if c else c for c in COLS])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1238,12 +1470,12 @@ class MainWindow(QMainWindow):
             self.table.setColumnWidth(c, w)
         self.table.doubleClicked.connect(self.on_open)
         self.table.setContextMenuPolicy(Qt.ActionsContextMenu)
-        for text, fn in [("Öffnen / Vorschau", self.on_open),
-                         ("Drucken", self.on_print),
-                         ("Speichern unter …", self.on_save),
-                         ("Als gedruckt markieren", lambda: self.mark_printed(True)),
-                         ("Als nicht gedruckt markieren", lambda: self.mark_printed(False)),
-                         ("Aus Liste entfernen", self.on_hide)]:
+        for text, fn in [(_("Öffnen / Vorschau"), self.on_open),
+                         (_("Drucken"), self.on_print),
+                         (_("Speichern unter …"), self.on_save),
+                         (_("Als gedruckt markieren"), lambda: self.mark_printed(True)),
+                         (_("Als nicht gedruckt markieren"), lambda: self.mark_printed(False)),
+                         (_("Aus Liste entfernen"), self.on_hide)]:
             a = QAction(text, self.table)
             a.triggered.connect(fn)
             self.table.addAction(a)
@@ -1253,12 +1485,12 @@ class MainWindow(QMainWindow):
         sc.activated.connect(lambda: self.on_delete(prefer_selection=True))
 
         # --- Druck-Leiste
-        pr = QGroupBox("Drucken")
+        pr = QGroupBox(_("Drucken"))
         pl = QHBoxLayout(pr)
-        self.cb_all = QCheckBox("Alle auswählen")
+        self.cb_all = QCheckBox(_("Alle auswählen"))
         self.cb_all.toggled.connect(self.check_all)
-        self.btn_delete = QPushButton("Markierte löschen")
-        self.btn_delete.setToolTip("Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)")
+        self.btn_delete = QPushButton(_("Markierte löschen"))
+        self.btn_delete.setToolTip(_("Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)"))
         self.btn_delete.clicked.connect(self.on_delete)
         self.cmb_printer = QComboBox()
         self.cmb_printer.setMinimumWidth(240)
@@ -1267,21 +1499,21 @@ class MainWindow(QMainWindow):
         self.sp_copies.setRange(1, 99)
         self.sp_copies.setValue(1)
         self.cmb_color = QComboBox()
-        self.cmb_color.addItems(["Schwarzweiß", "Farbe"])
+        self.cmb_color.addItems([_("Schwarzweiß"), _("Farbe")])
         self.cmb_color.setCurrentIndex(0)  # Standard: immer Schwarzweiß
-        self.cb_dialog = QCheckBox("Druckdialog anzeigen")
+        self.cb_dialog = QCheckBox(_("Druckdialog anzeigen"))
         self.cb_dialog.setChecked(self.settings.get("show_dialog", False))
-        self.btn_print = QPushButton("Angehakte drucken")
+        self.btn_print = QPushButton(_("Angehakte drucken"))
         self.btn_print.setStyleSheet("font-weight: bold; padding: 6px 14px;")
         self.btn_print.clicked.connect(self.on_print)
         pl.addWidget(self.cb_all)
         pl.addWidget(self.btn_delete)
         pl.addSpacing(16)
-        pl.addWidget(QLabel("Drucker:"))
+        pl.addWidget(QLabel(_("Drucker:")))
         pl.addWidget(self.cmb_printer)
-        pl.addWidget(QLabel("Kopien:"))
+        pl.addWidget(QLabel(_("Kopien:")))
         pl.addWidget(self.sp_copies)
-        pl.addWidget(QLabel("Druck:"))
+        pl.addWidget(QLabel(_("Druck:")))
         pl.addWidget(self.cmb_color)
         pl.addWidget(self.cb_dialog)
         pl.addStretch(1)
@@ -1299,12 +1531,100 @@ class MainWindow(QMainWindow):
         self.load_cached_items()
         QTimer.singleShot(300, self.try_auto_login)
 
+    # ---------------- Menüs, Infobereich ------------------------------
+    def build_menus(self):
+        mb = self.menuBar()
+        m_file = mb.addMenu(_("&Datei"))
+        a = m_file.addAction(_("E-Mail-Konto einrichten …"))
+        a.triggered.connect(self.on_account)
+        m_file.addSeparator()
+        a = m_file.addAction(_("Beenden"))
+        a.setShortcut(QKeySequence("Ctrl+Q"))
+        a.triggered.connect(self.quit_app)
+
+        m_set = mb.addMenu(_("&Einstellungen"))
+        a = m_set.addAction(_("Einstellungen …"))
+        a.triggered.connect(self.on_settings)
+
+        m_lic = mb.addMenu(_("&Lizenz"))
+        a = m_lic.addAction(_("Lizenz anzeigen / eingeben …"))
+        a.triggered.connect(self.on_license)
+        if SHOP_URL:
+            a = m_lic.addAction(_("Lizenz kaufen …"))
+            a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(SHOP_URL)))
+
+        m_help = mb.addMenu("?")
+        a = m_help.addAction(_("Bedienungsanleitung"))
+        a.setShortcut(QKeySequence("F1"))
+        a.triggered.connect(lambda: HelpDialog(self).exec())
+        if SUPPORT_EMAIL:
+            a = m_help.addAction(_("Support kontaktieren …"))
+            a.triggered.connect(lambda: open_support_mail(self))
+        a = m_help.addAction(_("Datenordner öffnen"))
+        a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(data_dir())))
+        m_help.addSeparator()
+        a = m_help.addAction(_("Über {app}").format(app=APP_NAME))
+        a.triggered.connect(self.on_about)
+
+    def build_tray(self):
+        self.tray = None
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.tray = QSystemTrayIcon(app_icon(), self)
+        self.tray.setToolTip(APP_NAME)
+        menu = QMenu(self)
+        menu.addAction(_("Öffnen"), self.show_from_tray)
+        menu.addAction(_("E-Mails jetzt abrufen"), lambda: self.on_refresh())
+        menu.addSeparator()
+        menu.addAction(_("Beenden"), self.quit_app)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(
+            lambda r: self.show_from_tray() if r in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick) else None)
+        self.tray.messageClicked.connect(self.show_from_tray)
+        self.tray.show()
+
+    def show_from_tray(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit_app(self):
+        self._quitting = True
+        self.close()
+        QApplication.instance().quit()
+
+    def notify_new(self, n):
+        if n <= 0 or not self.settings.get("notify", True) or not self.tray:
+            return
+        self.tray.showMessage(APP_NAME, _("Neu: {n} Anhänge seit dem letzten Abruf").format(n=n),
+                              app_icon(), 8000)
+
+    def on_settings(self):
+        dlg = SettingsDialog(self, self.settings)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        apply_appearance(QApplication.instance(), self.settings)
+        if dlg.lang_changed and QMessageBox.question(
+                self, APP_NAME, _("Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?")
+        ) == QMessageBox.Yes:
+            self.save_settings()
+            self._quitting = True
+            restart_program()
+
+    def on_about(self):
+        import html as h
+        txt = (f"<h3>{h.escape(APP_NAME)}</h3><p>{h.escape(_('Version {v}').format(v=APP_VERSION))}</p>"
+               f"<p>{h.escape(self.lic.label())}</p>")
+        if SUPPORT_EMAIL:
+            txt += f"<p>{h.escape(_('Support:'))} {h.escape(SUPPORT_EMAIL)}</p>"
+        QMessageBox.about(self, _("Über {app}").format(app=APP_NAME), txt)
+
     # ---------------- Lizenz ---------------------------------------
     def update_license_label(self):
         self.lbl_license.setText(self.lic.label())
         color = "#2e7d32" if self.lic.licensed else ("#e65100" if self.lic.may_print else "#c62828")
         self.lbl_license.setStyleSheet(f"color: {color}; font-weight: bold;")
-        self.btn_license.setText("Lizenz …" if self.lic.licensed else "Lizenz eingeben / kaufen …")
+        self.btn_license.setText(_("Lizenz …") if self.lic.licensed else _("Lizenz eingeben / kaufen …"))
         title = f"{APP_NAME} {APP_VERSION}"
         if not self.lic.licensed:
             title += " – " + self.lic.label()
@@ -1318,8 +1638,8 @@ class MainWindow(QMainWindow):
         if self.lic.may_print:
             return True
         QMessageBox.information(self, APP_NAME,
-                                f"Die {TRIAL_DAYS}-tägige Testphase ist abgelaufen.\n\n"
-                                "Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.")
+                                _("Die Testphase ist abgelaufen.") + "\n\n" +
+                                _("Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben."))
         self.on_license()
         return self.lic.may_print
 
@@ -1349,7 +1669,7 @@ class MainWindow(QMainWindow):
         self.pool.start(w)
 
     def show_error(self, msg):
-        self.status("Fehler: " + msg)
+        self.status(_("Fehler:") + " " + msg)
         QMessageBox.warning(self, APP_NAME, msg)
 
     def update_buttons(self):
@@ -1373,7 +1693,8 @@ class MainWindow(QMainWindow):
         }
         for t, cb in self.cb_types.items():
             s["type_" + t] = cb.isChecked()
-        save_json(SETTINGS_FILE(), s)
+        self.settings.update(s)
+        save_json(SETTINGS_FILE(), self.settings)
 
     def save_state(self):
         save_json(STATE_FILE(), self.state)
@@ -1388,7 +1709,7 @@ class MainWindow(QMainWindow):
         if want in names:
             self.cmb_printer.setCurrentText(want)
         if not names:
-            self.cmb_printer.addItem("(kein Drucker gefunden)")
+            self.cmb_printer.addItem(_("(kein Drucker gefunden)"))
 
     def update_timer(self):
         if self.cb_auto.isChecked() and self.gmail.connected:
@@ -1401,18 +1722,18 @@ class MainWindow(QMainWindow):
         acc = load_json(ACCOUNT_FILE(), {})
         if acc.get("mode") == "gmail_api":
             if os.path.exists(TOKEN_FILE()):
-                self.status("Anmeldung wird wiederhergestellt …")
+                self.status(_("Anmeldung wird wiederhergestellt …"))
                 self.run_bg(lambda progress: self.gmail.login(interactive=False),
-                            self.after_login, lambda m: (self.status("Bitte anmelden."), self.update_buttons()))
+                            self.after_login, lambda m: (self.status(_("Bitte anmelden.")), self.update_buttons()))
             else:
-                self.status("Bitte anmelden.")
+                self.status(_("Bitte anmelden."))
         elif acc.get("mode") == "imap" and acc.get("password"):
-            self.status(f"Verbinde mit {acc.get('host')} …")
+            self.status(_("Verbinde mit {server} …").format(server=acc.get('host')))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login,
-                        lambda m: (self.status("Anmeldung fehlgeschlagen: " + m.splitlines()[0]),
+                        lambda m: (self.status(_("Anmeldung fehlgeschlagen:") + " " + m.splitlines()[0]),
                                    self.update_buttons()))
         else:
-            self.status("Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.")
+            self.status(_("Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten."))
             QTimer.singleShot(200, self.on_account)
 
     def on_account(self):
@@ -1432,7 +1753,7 @@ class MainWindow(QMainWindow):
         self.update_buttons()
         if acc["mode"] == "imap":
             # Verbindung wurde im Dialog schon geprüft
-            self.status(f"Verbinde mit {acc['host']} …")
+            self.status(_("Verbinde mit {server} …").format(server=acc['host']))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login)
         else:
             self.on_login()
@@ -1440,7 +1761,7 @@ class MainWindow(QMainWindow):
     def on_login(self):
         acc = load_json(ACCOUNT_FILE(), {})
         if acc.get("mode") == "imap" and acc.get("password"):
-            self.status(f"Verbinde mit {acc.get('host')} …")
+            self.status(_("Verbinde mit {server} …").format(server=acc.get('host')))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login)
             return
         if acc.get("mode") != "gmail_api":
@@ -1449,25 +1770,25 @@ class MainWindow(QMainWindow):
         if not find_credentials():
             QMessageBox.information(
                 self, APP_NAME,
-                "Es fehlt noch die Datei credentials.json.\n\n"
-                "Bitte unter „E-Mail-Konto einrichten …“ auswählen.")
+                _("Es fehlt noch die Datei credentials.json.") + "\n\n" +
+                _("Bitte unter „E-Mail-Konto einrichten …“ auswählen."))
             return
-        self.status("Browser wird geöffnet – bitte bei Google anmelden …")
+        self.status(_("Browser wird geöffnet – bitte bei Google anmelden …"))
         self.run_bg(lambda progress: self.gmail.login(interactive=True), self.after_login)
 
     def after_login(self, email):
-        self.lbl_account.setText(email or "angemeldet")
-        self.status(f"Angemeldet als {email}")
+        self.lbl_account.setText(email or _("angemeldet"))
+        self.status(_("Angemeldet als {konto}").format(konto=email))
         self.update_buttons()
         self.update_timer()
         self.on_refresh()
 
     def on_logout(self):
-        if QMessageBox.question(self, APP_NAME, "Wirklich abmelden?") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, _("Wirklich abmelden?")) != QMessageBox.Yes:
             return
         self.gmail.logout()
-        self.lbl_account.setText("Nicht angemeldet")
-        self.status("Abgemeldet. Das gespeicherte Passwort wurde gelöscht.")
+        self.lbl_account.setText(_("Nicht angemeldet"))
+        self.status(_("Abgemeldet. Das gespeicherte Passwort wurde gelöscht."))
         self.timer.stop()
         self.update_buttons()
 
@@ -1481,13 +1802,13 @@ class MainWindow(QMainWindow):
         own = (self.gmail.email or "").lower()
 
         def job(progress):
-            progress("Suche nach E-Mails mit Anhängen …")
+            progress(_("Suche nach E-Mails mit Anhängen …"))
             ids = self.gmail.list_message_ids(days, limit=1000)
             new_ids = [i for i in ids if i not in known]
             if new_ids:
-                progress(f"{len(new_ids)} neue E-Mails werden gelesen …")
+                progress(_("{n} neue E-Mails werden gelesen …").format(n=len(new_ids)))
                 msgs = self.gmail.get_messages(
-                    new_ids, progress=lambda a, b: progress(f"E-Mails lesen … {a}/{b}"))
+                    new_ids, progress=lambda a, b: progress(_("E-Mails lesen …") + f" {a}/{b}"))
                 for mid, m in msgs.items():
                     atts = [a for a in extract_attachments(m) if a["sender_addr"].lower() != own]
                     for a in atts:
@@ -1497,15 +1818,20 @@ class MainWindow(QMainWindow):
 
         def done(res):
             ids, known_new = res
+            before = {a["key"] for a in getattr(self, "all_items", [])}
             self.state["messages"] = known_new
             self.save_state()
             self.current_ids = set(ids)
             self.load_cached_items()
-            self.status(f"Aktualisiert um {datetime.now():%H:%M:%S} – {len(self.items)} Anhänge in der Liste.")
+            if before:
+                self.notify_new(sum(1 for a in self.all_items
+                                    if a["key"] not in before and a["key"] not in self.state["printed"]))
+            self.status(_("Aktualisiert um {zeit} – {n} Anhänge in der Liste.").format(
+                zeit=f"{datetime.now():%H:%M:%S}", n=len(self.items)))
 
         if not silent:
-            self.status("Abrufen …")
-        self.run_bg(job, done, None if not silent else (lambda m: self.status("Automatischer Abruf fehlgeschlagen: " + m)))
+            self.status(_("Abrufen …"))
+        self.run_bg(job, done, None if not silent else (lambda m: self.status(_("Automatischer Abruf fehlgeschlagen:") + " " + m)))
 
     def load_cached_items(self):
         days = self.sp_days.value()
@@ -1524,7 +1850,7 @@ class MainWindow(QMainWindow):
                 if with_header:
                     a0 = imgs[0]
                     cand = [dict(a0, key=f"{mid}:mail", kind="mail", type="E-Mail",
-                                 filename=f"Ganze E-Mail mit Kopffeld ({len(imgs)} Bild{'er' if len(imgs) > 1 else ''})",
+                                 filename=_("Ganze E-Mail mit Kopffeld ({n} Bilder)").format(n=len(imgs)),
                                  size=sum(x.get("size") or 0 for x in imgs), count=len(imgs),
                                  att_id=None, inline=False)]
                 else:
@@ -1536,7 +1862,7 @@ class MainWindow(QMainWindow):
         self.all_items = items
         self.refresh_table()
 
-    def refresh_table(self, *_):
+    def refresh_table(self, *_a):
         if not hasattr(self, "all_items"):
             return
         checked = {it["key"] for row, it in enumerate(self.items)
@@ -1577,16 +1903,16 @@ class MainWindow(QMainWindow):
                 it.setToolTip(v)
                 if c == 5:
                     it.setTextAlignment(Qt.AlignCenter)
-                    it.setToolTip(f"Diese E-Mail hat {v} Anhang/Anhänge (PDF/JPEG/PNG)")
+                    it.setToolTip(_("Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)").format(n=v))
                 if c == 4 and a.get("from_text"):
-                    it.setText(f"{v}  (Bild im Text)")
-                    it.setToolTip("Bild aus dem E-Mail-Text, als Anhang übernommen")
+                    it.setText(f"{v}  (" + _("Bild im Text") + ")")
+                    it.setToolTip(_("Bild aus dem E-Mail-Text, als Anhang übernommen"))
                 self.table.setItem(r, c, it)
             if printed:
                 for c in range(1, len(COLS)):
                     self.table.item(r, c).setForeground(Qt.gray)
         n_new = sum(1 for a in rows if a["key"] not in self.state["printed"])
-        self.lbl_count.setText(f"{len(rows)} Anhänge, davon {n_new} noch nicht gedruckt")
+        self.lbl_count.setText(_("{n} Anhänge, davon {neu} noch nicht gedruckt").format(n=len(rows), neu=n_new))
 
     def attachment_count(self, a):
         """Anzahl der PDF/JPEG/PNG-Anhänge der E-Mail (ohne Signatur-Logos)."""
@@ -1628,8 +1954,8 @@ class MainWindow(QMainWindow):
                 p = os.path.join(folder, "email.html")
                 if not os.path.exists(p):
                     if not self.gmail.connected:
-                        raise RuntimeError("Bitte zuerst anmelden.")
-                    progress(f"Lade E-Mail {i}/{len(items)}: {a['subject']}")
+                        raise RuntimeError(_("Bitte zuerst anmelden."))
+                    progress(_("Lade E-Mail") + f" {i}/{len(items)}: {a['subject']}")
                     m = self.gmail.get_message(a["msg_id"])
                     build_mail_html(m, folder,
                                     lambda att_id: self.gmail.download_attachment(a["msg_id"], att_id))
@@ -1637,10 +1963,10 @@ class MainWindow(QMainWindow):
                 continue
             p = self.local_path(a)
             if not os.path.exists(p) or os.path.getsize(p) == 0:
-                progress(f"Lade Anhang {i}/{len(items)}: {a['filename']}")
+                progress(_("Lade Anhang") + f" {i}/{len(items)}: {a['filename']}")
                 if a.get("att_id"):
                     if not self.gmail.connected:
-                        raise RuntimeError("Bitte zuerst anmelden.")
+                        raise RuntimeError(_("Bitte zuerst anmelden."))
                     try:
                         data = self.gmail.download_attachment(a["msg_id"], a["att_id"])
                     except Exception:
@@ -1657,12 +1983,12 @@ class MainWindow(QMainWindow):
             paths.append((p, a["type"]))
         return paths
 
-    def on_open(self, *_):
+    def on_open(self, *_a):
         items = self.target_items(prefer_checked=False)[:5]
         if not items:
             return
         self.run_bg(lambda progress: self.fetch_files(items, progress),
-                    lambda paths: [QDesktopServices.openUrl(QUrl.fromLocalFile(p)) for p, _ in paths])
+                    lambda paths: [QDesktopServices.openUrl(QUrl.fromLocalFile(p)) for p, _t in paths])
 
     def on_save(self):
         if not self.check_license():
@@ -1670,7 +1996,7 @@ class MainWindow(QMainWindow):
         items = self.target_items(prefer_checked=False)
         if not items:
             return
-        folder = QFileDialog.getExistingDirectory(self, "Zielordner wählen", os.path.expanduser("~"))
+        folder = QFileDialog.getExistingDirectory(self, _("Zielordner wählen"), os.path.expanduser("~"))
         if not folder:
             return
 
@@ -1690,7 +2016,7 @@ class MainWindow(QMainWindow):
                     dest = f"{base} ({n}){ext}"
                     n += 1
                 shutil.copyfile(p, dest)
-            self.status(f"{len(paths)} Datei(en) gespeichert in {folder}")
+            self.status(_("{n} Datei(en) gespeichert in {ordner}").format(n=len(paths), ordner=folder))
 
         self.run_bg(lambda progress: self.fetch_files(items, progress), done)
 
@@ -1700,7 +2026,7 @@ class MainWindow(QMainWindow):
             return
         items = self.target_items()
         if not items:
-            QMessageBox.information(self, APP_NAME, "Bitte zuerst Anhänge anhaken (oder Zeilen markieren).")
+            QMessageBox.information(self, APP_NAME, _("Bitte zuerst Anhänge anhaken (oder Zeilen markieren)."))
             return
         self.save_settings()
 
@@ -1715,16 +2041,16 @@ class MainWindow(QMainWindow):
             printer.setFullPage(False)
             if self.cb_dialog.isChecked():
                 dlg = QPrintDialog(printer, self)
-                dlg.setWindowTitle(f"{len(paths)} Anhang/Anhänge drucken")
+                dlg.setWindowTitle(_("{n} Anhang/Anhänge drucken").format(n=len(paths)))
                 if dlg.exec() != QPrintDialog.Accepted:
-                    self.status("Drucken abgebrochen.")
+                    self.status(_("Drucken abgebrochen."))
                     return
             QApplication.setOverrideCursor(Qt.WaitCursor)
             ok = 0
             errors = []
             try:
                 for (p, t), a in zip(paths, items):
-                    self.status(f"Drucke {a['filename']} …")
+                    self.status(_("Drucke {datei} …").format(datei=a['filename']))
                     QApplication.processEvents()
                     try:
                         printer.setDocName(a["filename"])
@@ -1740,9 +2066,9 @@ class MainWindow(QMainWindow):
             self.save_state()
             self.check_all(False)
             self.refresh_table()
-            self.status(f"{ok} Anhang/Anhänge an '{printer.printerName()}' gesendet.")
+            self.status(_("{n} Anhang/Anhänge an „{drucker}“ gesendet.").format(n=ok, drucker=printer.printerName()))
             if errors:
-                QMessageBox.warning(self, APP_NAME, "Einige Dateien konnten nicht gedruckt werden:\n\n" + "\n".join(errors))
+                QMessageBox.warning(self, APP_NAME, _("Einige Dateien konnten nicht gedruckt werden:") + "\n\n" + "\n".join(errors))
 
         self.run_bg(lambda progress: self.fetch_files(items, progress), done)
 
@@ -1763,12 +2089,12 @@ class MainWindow(QMainWindow):
         if not items:
             items = self.target_items()
         if not items:
-            QMessageBox.information(self, APP_NAME, "Bitte zuerst Einträge anhaken oder markieren.")
+            QMessageBox.information(self, APP_NAME, _("Bitte zuerst Einträge anhaken oder markieren."))
             return
         if QMessageBox.question(
                 self, APP_NAME,
-                f"{len(items)} Eintrag/Einträge aus der Liste löschen?\n\n"
-                "Die E-Mails im Postfach bleiben unverändert.") != QMessageBox.Yes:
+                _("{n} Eintrag/Einträge aus der Liste löschen?").format(n=len(items)) + "\n\n" +
+                _("Die E-Mails im Postfach bleiben unverändert.")) != QMessageBox.Yes:
             return
         for a in items:
             self.state["hidden"][a["key"]] = 1
@@ -1779,7 +2105,7 @@ class MainWindow(QMainWindow):
         self.save_state()
         self.check_all(False)
         self.load_cached_items()
-        self.status(f"{len(items)} Eintrag/Einträge gelöscht.")
+        self.status(_("{n} Eintrag/Einträge gelöscht.").format(n=len(items)))
 
     def on_hide(self):
         for a in self.target_items(prefer_checked=False):
@@ -1792,7 +2118,18 @@ class MainWindow(QMainWindow):
             self.save_settings()
         except Exception:
             pass
+        if not self._quitting and self.tray and self.settings.get("close_to_tray"):
+            ev.ignore()
+            self.hide()
+            if not self._tray_hint_shown:
+                self._tray_hint_shown = True
+                self.tray.showMessage(APP_NAME, _("{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.")
+                                      .format(app=APP_NAME), app_icon(), 6000)
+            return
+        if self.tray:
+            self.tray.hide()
         super().closeEvent(ev)
+        QApplication.instance().quit()
 
 
 def selftest(out_dir):
@@ -1841,9 +2178,17 @@ def main():
         return
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setStyle("Fusion")
+    app.setQuitOnLastWindowClosed(False)
+    app.setWindowIcon(app_icon())
+    settings = load_json(SETTINGS_FILE(), {})
+    if not settings.get("language"):
+        settings["language"] = sprachen.system_language()
+        save_json(SETTINGS_FILE(), settings)
+    sprachen.set_language(settings["language"])
+    apply_appearance(app, settings)
     w = MainWindow()
-    w.show()
+    if not ("--minimiert" in sys.argv and w.tray):
+        w.show()
     sys.exit(app.exec())
 
 

@@ -1,0 +1,3542 @@
+# -*- coding: utf-8 -*-
+"""Übersetzungen. Schlüssel ist immer der deutsche Text."""
+
+LANGUAGES = [("de", "Deutsch"), ("en", "English"), ("fr", "Français"), ("es", "Español"),
+             ("it", "Italiano"), ("pt", "Português"), ("nl", "Nederlands"), ("pl", "Polski"),
+             ("ru", "Русский"), ("tr", "Türkçe")]
+
+_current = "de"
+
+
+def set_language(code):
+    global _current
+    _current = code if code in dict(LANGUAGES) else "de"
+
+
+def current_language():
+    return _current
+
+
+def system_language():
+    import locale
+    try:
+        from PySide6.QtCore import QLocale
+        code = QLocale.system().name()[:2]
+    except Exception:
+        code = (locale.getlocale()[0] or "de")[:2]
+    return code if code in dict(LANGUAGES) else "en"
+
+
+def _(text):
+    if _current == "de":
+        return text
+    return TR.get(_current, {}).get(text, text)
+
+
+def manual(code=None):
+    return MANUAL.get(code or _current) or MANUAL["en"]
+
+
+TR = {
+    'en': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'No email account set up.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Server {server} not reachable ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Login rejected. Please check your email address and password. Gmail, Yahoo, iCloud and accounts with two-factor authentication need an app password.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Folder “{ordner}” not found.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'Email no longer found on the server.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'Could not read image: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'Could not start the printer.',
+        'Lizenziert für: {name}':
+            'Licensed to: {name}',
+        'Testversion: noch 1 Tag':
+            'Trial: 1 day left',
+        'Testversion: noch {n} Tage':
+            'Trial: {n} days left',
+        'Testphase abgelaufen':
+            'Trial expired',
+        'Lizenz':
+            'License',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            'You can try {app} free and without limits for {n} days. After that, printing requires a license key. The list and preview keep working.',
+        'Lizenz kaufen:':
+            'Buy a license:',
+        'Fragen:':
+            'Questions:',
+        'Lizenzschlüssel hier einfügen:':
+            'Paste your license key here:',
+        'Aktivieren':
+            'Activate',
+        'Schließen':
+            'Close',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Thank you! {app} is now licensed to:',
+        'E-Mail-Konto einrichten':
+            'Set up email account',
+        'name@beispiel.de':
+            'name@example.com',
+        'App-Passwort bzw. Passwort':
+            'App password or password',
+        '(gespeichert)':
+            '(saved)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Folder to search. Default: INBOX',
+        'credentials.json auswählen …':
+            'Choose credentials.json …',
+        'Anbieter:':
+            'Provider:',
+        'E-Mail-Adresse:':
+            'Email address:',
+        'Passwort:':
+            'Password:',
+        'IMAP-Server:':
+            'IMAP server:',
+        'Port (SSL):':
+            'Port (SSL):',
+        'Ordner:':
+            'Folder:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'The program only reads. It never deletes, moves or flags emails. The password is stored encrypted on this PC only.',
+        'Verbindung prüfen und speichern':
+            'Test connection and save',
+        'Abbrechen':
+            'Cancel',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            'For advanced users: you need your own Google Cloud project with the Gmail API enabled and an OAuth client file (desktop app). IMAP with an app password (entry “Gmail / Google Workspace”) is easier.',
+        'credentials.json ist vorhanden.':
+            'credentials.json is present.',
+        'JSON-Dateien (*.json)':
+            'JSON files (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'This is not an OAuth client file of type “Desktop app”.',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Please choose the credentials.json first.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Please fill in email address, password and server.',
+        'Nicht angemeldet':
+            'Not signed in',
+        'Anmelden':
+            'Sign in',
+        'Abmelden':
+            'Sign out',
+        'E-Mail-Konto einrichten …':
+            'Set up email account …',
+        'Lizenz …':
+            'License …',
+        'Konto:':
+            'Account:',
+        'Suche':
+            'Search',
+        ' Tage':
+            ' days',
+        'Zeitraum: letzte':
+            'Period: last',
+        'Gedruckte ausblenden':
+            'Hide printed',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Hide embedded images/logos',
+        'Kopffeld mitdrucken':
+            'Print email header',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'For emails without attachments whose images are in the text: print the whole email with sender, recipient, date, subject and content as one document (e.g. as proof). Off: print only the images.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filter by sender, subject, file …',
+        'E-Mails jetzt abrufen':
+            'Check emails now',
+        'Automatisch abrufen alle':
+            'Check automatically every',
+        'Sek.':
+            'sec.',
+        'Öffnen / Vorschau':
+            'Open / preview',
+        'Drucken':
+            'Print',
+        'Speichern unter …':
+            'Save as …',
+        'Als gedruckt markieren':
+            'Mark as printed',
+        'Als nicht gedruckt markieren':
+            'Mark as not printed',
+        'Aus Liste entfernen':
+            'Remove from list',
+        'Alle auswählen':
+            'Select all',
+        'Markierte löschen':
+            'Delete checked',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'Removes the checked entries from the list (nothing is deleted in the mailbox)',
+        'Schwarzweiß':
+            'Black & white',
+        'Farbe':
+            'Color',
+        'Druckdialog anzeigen':
+            'Show print dialog',
+        'Angehakte drucken':
+            'Print checked',
+        'Drucker:':
+            'Printer:',
+        'Kopien:':
+            'Copies:',
+        'Druck:':
+            'Mode:',
+        'Lizenz eingeben / kaufen …':
+            'Enter / buy license …',
+        'Die Testphase ist abgelaufen.':
+            'The trial period has expired.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Please enter a license key to print and save.',
+        'Fehler:':
+            'Error:',
+        '(kein Drucker gefunden)':
+            '(no printer found)',
+        'Anmeldung wird wiederhergestellt …':
+            'Restoring sign-in …',
+        'Bitte anmelden.':
+            'Please sign in.',
+        'Verbinde mit {server} …':
+            'Connecting to {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Sign-in failed:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Welcome! Please set up your email account first.',
+        'Es fehlt noch die Datei credentials.json.':
+            'The file credentials.json is missing.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Please choose it under “Set up email account …”.',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Opening browser – please sign in with Google …',
+        'angemeldet':
+            'signed in',
+        'Angemeldet als {konto}':
+            'Signed in as {konto}',
+        'Wirklich abmelden?':
+            'Really sign out?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Signed out. The saved password was deleted.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Searching for emails with attachments …',
+        '{n} neue E-Mails werden gelesen …':
+            'Reading {n} new emails …',
+        'E-Mails lesen …':
+            'Reading emails …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Updated at {zeit} – {n} attachments in the list.',
+        'Abrufen …':
+            'Checking …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Automatic check failed:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'Whole email with header ({n} images)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'This email has {n} attachment(s) (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'image in text',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'Image from the email text, added as attachment',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} attachments, {neu} not yet printed',
+        'Bitte zuerst anmelden.':
+            'Please sign in first.',
+        'Lade E-Mail':
+            'Loading email',
+        'Lade Anhang':
+            'Loading attachment',
+        'Zielordner wählen':
+            'Choose target folder',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} file(s) saved to {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Please check attachments first (or select rows).',
+        '{n} Anhang/Anhänge drucken':
+            'Print {n} attachment(s)',
+        'Drucken abgebrochen.':
+            'Printing cancelled.',
+        'Drucke {datei} …':
+            'Printing {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} attachment(s) sent to “{drucker}”.',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Some files could not be printed:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Please check or select entries first.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            'Remove {n} entry/entries from the list?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'The emails in your mailbox stay unchanged.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} entry/entries removed.',
+        'Datum':
+            'Date',
+        'Absender':
+            'Sender',
+        'Betreff':
+            'Subject',
+        'Datei':
+            'File',
+        'Anhänge':
+            'Attachments',
+        'Typ':
+            'Type',
+        'Größe':
+            'Size',
+        'Gedruckt':
+            'Printed',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Gmail needs an app password (not your normal password): Google Account → Security → turn on 2-Step Verification → App passwords. Enter the 16-character password here.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'For GMX, first allow IMAP access in webmail under Settings → POP3/IMAP. With two-factor authentication, use an application password.',
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'For WEB.DE, first allow IMAP access in webmail under Settings → POP3/IMAP. With two-factor authentication, use an application password.',
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            'For T-Online, create a separate “password for email programs” in the E-Mail Center and enter it here.',
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'Your normal mailbox password.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            'For Yahoo, create an app password in your account settings and enter it here.',
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'For iCloud, create an app-specific password at appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            "You can find server and port in your email provider's help (search for “IMAP server”). Note: Outlook.com/Hotmail no longer allows password sign-in.",
+        'Anderer Anbieter (IMAP)':
+            'Other provider (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail via Google API (own credentials.json, advanced)',
+        '&Datei':
+            '&File',
+        'Beenden':
+            'Quit',
+        '&Einstellungen':
+            '&Settings',
+        'Einstellungen …':
+            'Settings …',
+        '&Lizenz':
+            '&License',
+        'Lizenz anzeigen / eingeben …':
+            'Show / enter license …',
+        'Lizenz kaufen …':
+            'Buy license …',
+        'Bedienungsanleitung':
+            'User guide',
+        'Support kontaktieren …':
+            'Contact support …',
+        'Datenordner öffnen':
+            'Open data folder',
+        'Über {app}':
+            'About {app}',
+        'Version {v}':
+            'Version {v}',
+        'Support:':
+            'Support:',
+        'Einstellungen':
+            'Settings',
+        'Sprache:':
+            'Language:',
+        'Design:':
+            'Theme:',
+        'Hell':
+            'Light',
+        'Dunkel':
+            'Dark',
+        'Wie Windows':
+            'Like Windows',
+        'Mit Windows starten':
+            'Start with Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'On Windows start, start only in the notification area (next to the clock)',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Keep running in the notification area when closed',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Show a notification when new attachments arrive',
+        'Schriftgröße:':
+            'Font size:',
+        'Normal':
+            'Normal',
+        'Groß':
+            'Large',
+        'Sehr groß':
+            'Extra large',
+        'Allgemein':
+            'General',
+        'Darstellung':
+            'Appearance',
+        'Speichern':
+            'Save',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'The language will change after restarting the program. Restart now?',
+        'Autostart konnte nicht geändert werden:':
+            'Could not change autostart:',
+        'Öffnen':
+            'Open',
+        '{n} neue Anhänge':
+            '{n} new attachments',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            '{app} keeps running in the notification area. Quit via right-click on the icon.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'New: {n} attachments since last check',
+    },
+    'fr': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'Aucun compte e-mail configuré.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Serveur {server} injoignable ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            "Connexion refusée. Vérifiez l'adresse e-mail et le mot de passe. Gmail, Yahoo, iCloud et les comptes avec double authentification exigent un mot de passe d'application.",
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Dossier « {ordner} » introuvable.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'E-mail introuvable sur le serveur.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            "Impossible de lire l'image : {datei}",
+        'Drucker konnte nicht gestartet werden.':
+            "Impossible de démarrer l'imprimante.",
+        'Lizenziert für: {name}':
+            'Licence accordée à : {name}',
+        'Testversion: noch 1 Tag':
+            "Version d'essai : encore 1 jour",
+        'Testversion: noch {n} Tage':
+            "Version d'essai : encore {n} jours",
+        'Testphase abgelaufen':
+            "Période d'essai terminée",
+        'Lizenz':
+            'Licence',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            "Vous pouvez essayer {app} gratuitement et sans limite pendant {n} jours. Ensuite, l'impression nécessite une clé de licence. La liste et l'aperçu restent disponibles.",
+        'Lizenz kaufen:':
+            'Acheter une licence :',
+        'Fragen:':
+            'Questions :',
+        'Lizenzschlüssel hier einfügen:':
+            'Collez votre clé de licence ici :',
+        'Aktivieren':
+            'Activer',
+        'Schließen':
+            'Fermer',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Merci ! {app} est désormais sous licence pour :',
+        'E-Mail-Konto einrichten':
+            'Configurer le compte e-mail',
+        'name@beispiel.de':
+            'nom@exemple.fr',
+        'App-Passwort bzw. Passwort':
+            "Mot de passe d'application ou mot de passe",
+        '(gespeichert)':
+            '(enregistré)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Dossier à parcourir. Par défaut : INBOX (boîte de réception)',
+        'credentials.json auswählen …':
+            'Choisir credentials.json …',
+        'Anbieter:':
+            'Fournisseur :',
+        'E-Mail-Adresse:':
+            'Adresse e-mail :',
+        'Passwort:':
+            'Mot de passe :',
+        'IMAP-Server:':
+            'Serveur IMAP :',
+        'Port (SSL):':
+            'Port (SSL) :',
+        'Ordner:':
+            'Dossier :',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'Le programme lit uniquement. Il ne supprime, ne déplace et ne marque aucun e-mail. Le mot de passe est chiffré et stocké uniquement sur ce PC.',
+        'Verbindung prüfen und speichern':
+            'Tester la connexion et enregistrer',
+        'Abbrechen':
+            'Annuler',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            "Pour utilisateurs avancés : il faut un projet Google Cloud avec l'API Gmail activée et un fichier client OAuth (application de bureau). IMAP avec un mot de passe d'application (« Gmail / Google Workspace ») est plus simple.",
+        'credentials.json ist vorhanden.':
+            'credentials.json est présent.',
+        'JSON-Dateien (*.json)':
+            'Fichiers JSON (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            "Ce n'est pas un fichier client OAuth de type « Application de bureau ».",
+        'Bitte zuerst die credentials.json auswählen.':
+            "Veuillez d'abord choisir credentials.json.",
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            "Veuillez saisir l'adresse e-mail, le mot de passe et le serveur.",
+        'Nicht angemeldet':
+            'Non connecté',
+        'Anmelden':
+            'Se connecter',
+        'Abmelden':
+            'Se déconnecter',
+        'E-Mail-Konto einrichten …':
+            'Configurer le compte e-mail …',
+        'Lizenz …':
+            'Licence …',
+        'Konto:':
+            'Compte :',
+        'Suche':
+            'Recherche',
+        ' Tage':
+            ' jours',
+        'Zeitraum: letzte':
+            'Période : derniers',
+        'Gedruckte ausblenden':
+            'Masquer les imprimés',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Masquer images/logos intégrés',
+        'Kopffeld mitdrucken':
+            "Imprimer l'en-tête",
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            "Pour les e-mails sans pièce jointe dont les images sont dans le texte : imprimer tout l'e-mail (expéditeur, destinataire, date, objet, contenu) en un seul document. Désactivé : imprimer seulement les images.",
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filtrer par expéditeur, objet, fichier …',
+        'E-Mails jetzt abrufen':
+            'Relever les e-mails',
+        'Automatisch abrufen alle':
+            'Relever automatiquement toutes les',
+        'Sek.':
+            's',
+        'Öffnen / Vorschau':
+            'Ouvrir / aperçu',
+        'Drucken':
+            'Imprimer',
+        'Speichern unter …':
+            'Enregistrer sous …',
+        'Als gedruckt markieren':
+            'Marquer comme imprimé',
+        'Als nicht gedruckt markieren':
+            'Marquer comme non imprimé',
+        'Aus Liste entfernen':
+            'Retirer de la liste',
+        'Alle auswählen':
+            'Tout sélectionner',
+        'Markierte löschen':
+            'Supprimer la sélection',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            "Retire les entrées cochées de la liste (rien n'est supprimé dans la boîte mail)",
+        'Schwarzweiß':
+            'Noir et blanc',
+        'Farbe':
+            'Couleur',
+        'Druckdialog anzeigen':
+            "Afficher la boîte d'impression",
+        'Angehakte drucken':
+            'Imprimer la sélection',
+        'Drucker:':
+            'Imprimante :',
+        'Kopien:':
+            'Copies :',
+        'Druck:':
+            'Mode :',
+        'Lizenz eingeben / kaufen …':
+            'Saisir / acheter une licence …',
+        'Die Testphase ist abgelaufen.':
+            "La période d'essai est terminée.",
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Veuillez saisir une clé de licence pour imprimer et enregistrer.',
+        'Fehler:':
+            'Erreur :',
+        '(kein Drucker gefunden)':
+            '(aucune imprimante trouvée)',
+        'Anmeldung wird wiederhergestellt …':
+            'Restauration de la connexion …',
+        'Bitte anmelden.':
+            'Veuillez vous connecter.',
+        'Verbinde mit {server} …':
+            'Connexion à {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Échec de la connexion :',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            "Bienvenue ! Configurez d'abord votre compte e-mail.",
+        'Es fehlt noch die Datei credentials.json.':
+            'Le fichier credentials.json est manquant.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Choisissez-le dans « Configurer le compte e-mail … ».',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Ouverture du navigateur – connectez-vous à Google …',
+        'angemeldet':
+            'connecté',
+        'Angemeldet als {konto}':
+            'Connecté en tant que {konto}',
+        'Wirklich abmelden?':
+            'Vraiment se déconnecter ?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Déconnecté. Le mot de passe enregistré a été supprimé.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Recherche des e-mails avec pièces jointes …',
+        '{n} neue E-Mails werden gelesen …':
+            'Lecture de {n} nouveaux e-mails …',
+        'E-Mails lesen …':
+            'Lecture des e-mails …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Mis à jour à {zeit} – {n} pièces jointes dans la liste.',
+        'Abrufen …':
+            'Relève …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Échec de la relève automatique :',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'E-mail complet avec en-tête ({n} images)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Cet e-mail a {n} pièce(s) jointe(s) (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'image dans le texte',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            "Image du texte de l'e-mail, reprise comme pièce jointe",
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} pièces jointes, dont {neu} non imprimées',
+        'Bitte zuerst anmelden.':
+            "Veuillez d'abord vous connecter.",
+        'Lade E-Mail':
+            "Chargement de l'e-mail",
+        'Lade Anhang':
+            'Chargement de la pièce jointe',
+        'Zielordner wählen':
+            'Choisir le dossier de destination',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} fichier(s) enregistré(s) dans {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            "Cochez d'abord des pièces jointes (ou sélectionnez des lignes).",
+        '{n} Anhang/Anhänge drucken':
+            'Imprimer {n} pièce(s) jointe(s)',
+        'Drucken abgebrochen.':
+            'Impression annulée.',
+        'Drucke {datei} …':
+            'Impression de {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} pièce(s) jointe(s) envoyée(s) à « {drucker} ».',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            "Certains fichiers n'ont pas pu être imprimés :",
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            "Cochez ou sélectionnez d'abord des entrées.",
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            'Retirer {n} entrée(s) de la liste ?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Les e-mails de la boîte restent inchangés.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} entrée(s) retirée(s).',
+        'Datum':
+            'Date',
+        'Absender':
+            'Expéditeur',
+        'Betreff':
+            'Objet',
+        'Datei':
+            'Fichier',
+        'Anhänge':
+            'Pièces jointes',
+        'Typ':
+            'Type',
+        'Größe':
+            'Taille',
+        'Gedruckt':
+            'Imprimé',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            "Gmail exige un mot de passe d'application (pas votre mot de passe habituel) : Compte Google → Sécurité → activer la validation en deux étapes → Mots de passe des applications. Saisissez ici le mot de passe de 16 caractères.",
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            "Pour GMX, autorisez d'abord l'accès IMAP dans le webmail (Paramètres → POP3/IMAP). Avec la double authentification, utilisez un mot de passe d'application.",
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            "Pour WEB.DE, autorisez d'abord l'accès IMAP dans le webmail (Paramètres → POP3/IMAP). Avec la double authentification, utilisez un mot de passe d'application.",
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            "Pour T-Online, créez un « mot de passe pour programmes e-mail » dans l'E-Mail-Center et saisissez-le ici.",
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'Le mot de passe habituel de votre boîte mail.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            "Pour Yahoo, créez un mot de passe d'application dans les paramètres du compte et saisissez-le ici.",
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'Pour iCloud, créez un mot de passe pour app sur appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            "Le serveur et le port figurent dans l'aide de votre fournisseur (« serveur IMAP »). Remarque : Outlook.com/Hotmail n'autorise plus la connexion par mot de passe.",
+        'Anderer Anbieter (IMAP)':
+            'Autre fournisseur (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            "Gmail via l'API Google (credentials.json propre, avancé)",
+        '&Datei':
+            '&Fichier',
+        'Beenden':
+            'Quitter',
+        '&Einstellungen':
+            '&Paramètres',
+        'Einstellungen …':
+            'Paramètres …',
+        '&Lizenz':
+            '&Licence',
+        'Lizenz anzeigen / eingeben …':
+            'Afficher / saisir la licence …',
+        'Lizenz kaufen …':
+            'Acheter une licence …',
+        'Bedienungsanleitung':
+            "Mode d'emploi",
+        'Support kontaktieren …':
+            'Contacter le support …',
+        'Datenordner öffnen':
+            'Ouvrir le dossier de données',
+        'Über {app}':
+            'À propos de {app}',
+        'Version {v}':
+            'Version {v}',
+        'Support:':
+            'Support :',
+        'Einstellungen':
+            'Paramètres',
+        'Sprache:':
+            'Langue :',
+        'Design:':
+            'Thème :',
+        'Hell':
+            'Clair',
+        'Dunkel':
+            'Sombre',
+        'Wie Windows':
+            'Comme Windows',
+        'Mit Windows starten':
+            'Démarrer avec Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            "Au démarrage de Windows, démarrer uniquement dans la zone de notification (près de l'horloge)",
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Continuer dans la zone de notification à la fermeture',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            "Afficher une notification à l'arrivée de nouvelles pièces jointes",
+        'Schriftgröße:':
+            'Taille de police :',
+        'Normal':
+            'Normale',
+        'Groß':
+            'Grande',
+        'Sehr groß':
+            'Très grande',
+        'Allgemein':
+            'Général',
+        'Darstellung':
+            'Apparence',
+        'Speichern':
+            'Enregistrer',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'La langue sera appliquée après redémarrage du programme. Redémarrer maintenant ?',
+        'Autostart konnte nicht geändert werden:':
+            'Impossible de modifier le démarrage automatique :',
+        'Öffnen':
+            'Ouvrir',
+        '{n} neue Anhänge':
+            '{n} nouvelles pièces jointes',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            "{app} continue dans la zone de notification. Quittez via clic droit sur l'icône.",
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Nouveau : {n} pièces jointes depuis la dernière relève',
+    },
+    'es': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'No hay ninguna cuenta de correo configurada.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'No se puede conectar con el servidor {server} ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Inicio de sesión rechazado. Compruebe la dirección y la contraseña. Gmail, Yahoo, iCloud y las cuentas con verificación en dos pasos necesitan una contraseña de aplicación.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'No se encontró la carpeta «{ordner}».',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'El correo ya no está en el servidor.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'No se pudo leer la imagen: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'No se pudo iniciar la impresora.',
+        'Lizenziert für: {name}':
+            'Con licencia para: {name}',
+        'Testversion: noch 1 Tag':
+            'Prueba: queda 1 día',
+        'Testversion: noch {n} Tage':
+            'Prueba: quedan {n} días',
+        'Testphase abgelaufen':
+            'Prueba finalizada',
+        'Lizenz':
+            'Licencia',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            'Puede probar {app} gratis y sin límites durante {n} días. Después, para imprimir se necesita una clave de licencia. La lista y la vista previa siguen funcionando.',
+        'Lizenz kaufen:':
+            'Comprar licencia:',
+        'Fragen:':
+            'Preguntas:',
+        'Lizenzschlüssel hier einfügen:':
+            'Pegue aquí su clave de licencia:',
+        'Aktivieren':
+            'Activar',
+        'Schließen':
+            'Cerrar',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            '¡Gracias! {app} tiene ahora licencia para:',
+        'E-Mail-Konto einrichten':
+            'Configurar cuenta de correo',
+        'name@beispiel.de':
+            'nombre@ejemplo.es',
+        'App-Passwort bzw. Passwort':
+            'Contraseña de aplicación o contraseña',
+        '(gespeichert)':
+            '(guardada)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Carpeta en la que buscar. Predeterminada: INBOX (bandeja de entrada)',
+        'credentials.json auswählen …':
+            'Elegir credentials.json …',
+        'Anbieter:':
+            'Proveedor:',
+        'E-Mail-Adresse:':
+            'Correo electrónico:',
+        'Passwort:':
+            'Contraseña:',
+        'IMAP-Server:':
+            'Servidor IMAP:',
+        'Port (SSL):':
+            'Puerto (SSL):',
+        'Ordner:':
+            'Carpeta:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'El programa solo lee. No borra, mueve ni marca correos. La contraseña se guarda cifrada solo en este PC.',
+        'Verbindung prüfen und speichern':
+            'Probar conexión y guardar',
+        'Abbrechen':
+            'Cancelar',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            'Para usuarios avanzados: necesita un proyecto propio de Google Cloud con la API de Gmail activada y un archivo de cliente OAuth (aplicación de escritorio). Es más fácil con IMAP y contraseña de aplicación («Gmail / Google Workspace»).',
+        'credentials.json ist vorhanden.':
+            'credentials.json está disponible.',
+        'JSON-Dateien (*.json)':
+            'Archivos JSON (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'No es un archivo de cliente OAuth de tipo «Aplicación de escritorio».',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Primero elija el archivo credentials.json.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Rellene correo, contraseña y servidor.',
+        'Nicht angemeldet':
+            'Sin iniciar sesión',
+        'Anmelden':
+            'Iniciar sesión',
+        'Abmelden':
+            'Cerrar sesión',
+        'E-Mail-Konto einrichten …':
+            'Configurar cuenta de correo …',
+        'Lizenz …':
+            'Licencia …',
+        'Konto:':
+            'Cuenta:',
+        'Suche':
+            'Búsqueda',
+        ' Tage':
+            ' días',
+        'Zeitraum: letzte':
+            'Periodo: últimos',
+        'Gedruckte ausblenden':
+            'Ocultar impresos',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Ocultar imágenes/logotipos incrustados',
+        'Kopffeld mitdrucken':
+            'Imprimir encabezado',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'Para correos sin adjuntos con imágenes en el texto: imprimir el correo completo con remitente, destinatario, fecha, asunto y contenido como un documento. Desactivado: solo las imágenes.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filtrar por remitente, asunto, archivo …',
+        'E-Mails jetzt abrufen':
+            'Comprobar correo ahora',
+        'Automatisch abrufen alle':
+            'Comprobar automáticamente cada',
+        'Sek.':
+            's',
+        'Öffnen / Vorschau':
+            'Abrir / vista previa',
+        'Drucken':
+            'Imprimir',
+        'Speichern unter …':
+            'Guardar como …',
+        'Als gedruckt markieren':
+            'Marcar como impreso',
+        'Als nicht gedruckt markieren':
+            'Marcar como no impreso',
+        'Aus Liste entfernen':
+            'Quitar de la lista',
+        'Alle auswählen':
+            'Seleccionar todo',
+        'Markierte löschen':
+            'Eliminar marcados',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'Quita las entradas marcadas de la lista (no se borra nada del buzón)',
+        'Schwarzweiß':
+            'Blanco y negro',
+        'Farbe':
+            'Color',
+        'Druckdialog anzeigen':
+            'Mostrar diálogo de impresión',
+        'Angehakte drucken':
+            'Imprimir marcados',
+        'Drucker:':
+            'Impresora:',
+        'Kopien:':
+            'Copias:',
+        'Druck:':
+            'Modo:',
+        'Lizenz eingeben / kaufen …':
+            'Introducir / comprar licencia …',
+        'Die Testphase ist abgelaufen.':
+            'El periodo de prueba ha terminado.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Introduzca una clave de licencia para imprimir y guardar.',
+        'Fehler:':
+            'Error:',
+        '(kein Drucker gefunden)':
+            '(no se encontró impresora)',
+        'Anmeldung wird wiederhergestellt …':
+            'Restaurando sesión …',
+        'Bitte anmelden.':
+            'Inicie sesión.',
+        'Verbinde mit {server} …':
+            'Conectando con {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Error al iniciar sesión:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            '¡Bienvenido! Primero configure su cuenta de correo.',
+        'Es fehlt noch die Datei credentials.json.':
+            'Falta el archivo credentials.json.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Selecciónelo en «Configurar cuenta de correo …».',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Abriendo el navegador: inicie sesión en Google …',
+        'angemeldet':
+            'sesión iniciada',
+        'Angemeldet als {konto}':
+            'Sesión iniciada como {konto}',
+        'Wirklich abmelden?':
+            '¿Seguro que quiere cerrar sesión?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Sesión cerrada. Se borró la contraseña guardada.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Buscando correos con adjuntos …',
+        '{n} neue E-Mails werden gelesen …':
+            'Leyendo {n} correos nuevos …',
+        'E-Mails lesen …':
+            'Leyendo correos …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Actualizado a las {zeit}: {n} adjuntos en la lista.',
+        'Abrufen …':
+            'Comprobando …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Falló la comprobación automática:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'Correo completo con encabezado ({n} imágenes)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Este correo tiene {n} adjunto(s) (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'imagen en el texto',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'Imagen del texto del correo, añadida como adjunto',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} adjuntos, {neu} sin imprimir',
+        'Bitte zuerst anmelden.':
+            'Primero inicie sesión.',
+        'Lade E-Mail':
+            'Cargando correo',
+        'Lade Anhang':
+            'Cargando adjunto',
+        'Zielordner wählen':
+            'Elegir carpeta de destino',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} archivo(s) guardado(s) en {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Primero marque adjuntos (o seleccione filas).',
+        '{n} Anhang/Anhänge drucken':
+            'Imprimir {n} adjunto(s)',
+        'Drucken abgebrochen.':
+            'Impresión cancelada.',
+        'Drucke {datei} …':
+            'Imprimiendo {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} adjunto(s) enviado(s) a «{drucker}».',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Algunos archivos no se pudieron imprimir:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Primero marque o seleccione entradas.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            '¿Quitar {n} entrada(s) de la lista?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Los correos del buzón no cambian.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} entrada(s) quitada(s).',
+        'Datum':
+            'Fecha',
+        'Absender':
+            'Remitente',
+        'Betreff':
+            'Asunto',
+        'Datei':
+            'Archivo',
+        'Anhänge':
+            'Adjuntos',
+        'Typ':
+            'Tipo',
+        'Größe':
+            'Tamaño',
+        'Gedruckt':
+            'Impreso',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Gmail necesita una contraseña de aplicación (no su contraseña normal): Cuenta de Google → Seguridad → activar verificación en dos pasos → Contraseñas de aplicaciones. Introduzca aquí la contraseña de 16 caracteres.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'En GMX, primero permita el acceso IMAP en el webmail (Ajustes → POP3/IMAP). Con verificación en dos pasos, use una contraseña de aplicación.',
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'En WEB.DE, primero permita el acceso IMAP en el webmail (Ajustes → POP3/IMAP). Con verificación en dos pasos, use una contraseña de aplicación.',
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            'En T-Online, cree una «contraseña para programas de correo» en el E-Mail-Center e introdúzcala aquí.',
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'La contraseña normal de su buzón.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            'En Yahoo, cree una contraseña de aplicación en los ajustes de la cuenta e introdúzcala aquí.',
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'En iCloud, cree una contraseña específica de app en appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            'Encontrará servidor y puerto en la ayuda de su proveedor («servidor IMAP»). Nota: Outlook.com/Hotmail ya no permite iniciar sesión con contraseña.',
+        'Anderer Anbieter (IMAP)':
+            'Otro proveedor (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail mediante API de Google (credentials.json propio, avanzado)',
+        '&Datei':
+            '&Archivo',
+        'Beenden':
+            'Salir',
+        '&Einstellungen':
+            '&Ajustes',
+        'Einstellungen …':
+            'Ajustes …',
+        '&Lizenz':
+            '&Licencia',
+        'Lizenz anzeigen / eingeben …':
+            'Ver / introducir licencia …',
+        'Lizenz kaufen …':
+            'Comprar licencia …',
+        'Bedienungsanleitung':
+            'Manual de uso',
+        'Support kontaktieren …':
+            'Contactar con soporte …',
+        'Datenordner öffnen':
+            'Abrir carpeta de datos',
+        'Über {app}':
+            'Acerca de {app}',
+        'Version {v}':
+            'Versión {v}',
+        'Support:':
+            'Soporte:',
+        'Einstellungen':
+            'Ajustes',
+        'Sprache:':
+            'Idioma:',
+        'Design:':
+            'Tema:',
+        'Hell':
+            'Claro',
+        'Dunkel':
+            'Oscuro',
+        'Wie Windows':
+            'Como Windows',
+        'Mit Windows starten':
+            'Iniciar con Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'Al iniciar Windows, abrir solo en el área de notificación (junto al reloj)',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Seguir en el área de notificación al cerrar',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Mostrar aviso cuando lleguen adjuntos nuevos',
+        'Schriftgröße:':
+            'Tamaño de letra:',
+        'Normal':
+            'Normal',
+        'Groß':
+            'Grande',
+        'Sehr groß':
+            'Muy grande',
+        'Allgemein':
+            'General',
+        'Darstellung':
+            'Apariencia',
+        'Speichern':
+            'Guardar',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'El idioma se aplicará tras reiniciar el programa. ¿Reiniciar ahora?',
+        'Autostart konnte nicht geändert werden:':
+            'No se pudo cambiar el inicio automático:',
+        'Öffnen':
+            'Abrir',
+        '{n} neue Anhänge':
+            '{n} adjuntos nuevos',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            '{app} sigue en el área de notificación. Salga con clic derecho en el icono.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Nuevo: {n} adjuntos desde la última comprobación',
+    },
+    'it': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'Nessun account e-mail configurato.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Server {server} non raggiungibile ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Accesso rifiutato. Controlla indirizzo e-mail e password. Gmail, Yahoo, iCloud e gli account con verifica in due passaggi richiedono una password per le app.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Cartella «{ordner}» non trovata.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'E-mail non più presente sul server.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            "Impossibile leggere l'immagine: {datei}",
+        'Drucker konnte nicht gestartet werden.':
+            'Impossibile avviare la stampante.',
+        'Lizenziert für: {name}':
+            'Concesso in licenza a: {name}',
+        'Testversion: noch 1 Tag':
+            'Prova: ancora 1 giorno',
+        'Testversion: noch {n} Tage':
+            'Prova: ancora {n} giorni',
+        'Testphase abgelaufen':
+            'Periodo di prova scaduto',
+        'Lizenz':
+            'Licenza',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            "Puoi provare {app} gratis e senza limiti per {n} giorni. Dopo, per stampare serve una chiave di licenza. L'elenco e l'anteprima continuano a funzionare.",
+        'Lizenz kaufen:':
+            'Acquista licenza:',
+        'Fragen:':
+            'Domande:',
+        'Lizenzschlüssel hier einfügen:':
+            'Incolla qui la chiave di licenza:',
+        'Aktivieren':
+            'Attiva',
+        'Schließen':
+            'Chiudi',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Grazie! {app} è ora concesso in licenza a:',
+        'E-Mail-Konto einrichten':
+            'Configura account e-mail',
+        'name@beispiel.de':
+            'nome@esempio.it',
+        'App-Passwort bzw. Passwort':
+            'Password per le app o password',
+        '(gespeichert)':
+            '(salvata)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Cartella da analizzare. Predefinita: INBOX (posta in arrivo)',
+        'credentials.json auswählen …':
+            'Scegli credentials.json …',
+        'Anbieter:':
+            'Provider:',
+        'E-Mail-Adresse:':
+            'Indirizzo e-mail:',
+        'Passwort:':
+            'Password:',
+        'IMAP-Server:':
+            'Server IMAP:',
+        'Port (SSL):':
+            'Porta (SSL):',
+        'Ordner:':
+            'Cartella:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'Il programma legge soltanto. Non elimina, sposta o contrassegna e-mail. La password è salvata cifrata solo su questo PC.',
+        'Verbindung prüfen und speichern':
+            'Verifica connessione e salva',
+        'Abbrechen':
+            'Annulla',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            "Per utenti esperti: serve un proprio progetto Google Cloud con l'API Gmail attiva e un file client OAuth (app desktop). Con IMAP e password per le app (voce «Gmail / Google Workspace») è più semplice.",
+        'credentials.json ist vorhanden.':
+            'credentials.json è presente.',
+        'JSON-Dateien (*.json)':
+            'File JSON (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'Questo non è un file client OAuth di tipo «App desktop».',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Scegli prima il file credentials.json.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Compila indirizzo e-mail, password e server.',
+        'Nicht angemeldet':
+            'Non connesso',
+        'Anmelden':
+            'Accedi',
+        'Abmelden':
+            'Esci',
+        'E-Mail-Konto einrichten …':
+            'Configura account e-mail …',
+        'Lizenz …':
+            'Licenza …',
+        'Konto:':
+            'Account:',
+        'Suche':
+            'Ricerca',
+        ' Tage':
+            ' giorni',
+        'Zeitraum: letzte':
+            'Periodo: ultimi',
+        'Gedruckte ausblenden':
+            'Nascondi stampati',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Nascondi immagini/loghi incorporati',
+        'Kopffeld mitdrucken':
+            'Stampa intestazione',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            "Per e-mail senza allegati con immagini nel testo: stampa l'intera e-mail con mittente, destinatario, data, oggetto e contenuto come un unico documento. Disattivato: solo le immagini.",
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filtra per mittente, oggetto, file …',
+        'E-Mails jetzt abrufen':
+            'Controlla e-mail ora',
+        'Automatisch abrufen alle':
+            'Controlla automaticamente ogni',
+        'Sek.':
+            's',
+        'Öffnen / Vorschau':
+            'Apri / anteprima',
+        'Drucken':
+            'Stampa',
+        'Speichern unter …':
+            'Salva con nome …',
+        'Als gedruckt markieren':
+            'Segna come stampato',
+        'Als nicht gedruckt markieren':
+            'Segna come non stampato',
+        'Aus Liste entfernen':
+            "Rimuovi dall'elenco",
+        'Alle auswählen':
+            'Seleziona tutto',
+        'Markierte löschen':
+            'Elimina selezionati',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            "Rimuove le voci selezionate dall'elenco (nella casella non viene eliminato nulla)",
+        'Schwarzweiß':
+            'Bianco e nero',
+        'Farbe':
+            'Colore',
+        'Druckdialog anzeigen':
+            'Mostra finestra di stampa',
+        'Angehakte drucken':
+            'Stampa selezionati',
+        'Drucker:':
+            'Stampante:',
+        'Kopien:':
+            'Copie:',
+        'Druck:':
+            'Modalità:',
+        'Lizenz eingeben / kaufen …':
+            'Inserisci / acquista licenza …',
+        'Die Testphase ist abgelaufen.':
+            'Il periodo di prova è scaduto.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Inserisci una chiave di licenza per stampare e salvare.',
+        'Fehler:':
+            'Errore:',
+        '(kein Drucker gefunden)':
+            '(nessuna stampante trovata)',
+        'Anmeldung wird wiederhergestellt …':
+            'Ripristino accesso …',
+        'Bitte anmelden.':
+            "Effettua l'accesso.",
+        'Verbinde mit {server} …':
+            'Connessione a {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Accesso non riuscito:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Benvenuto! Configura prima il tuo account e-mail.',
+        'Es fehlt noch die Datei credentials.json.':
+            'Manca il file credentials.json.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Selezionalo in «Configura account e-mail …».',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Apertura del browser – accedi con Google …',
+        'angemeldet':
+            'connesso',
+        'Angemeldet als {konto}':
+            'Connesso come {konto}',
+        'Wirklich abmelden?':
+            'Uscire davvero?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Disconnesso. La password salvata è stata eliminata.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Ricerca e-mail con allegati …',
+        '{n} neue E-Mails werden gelesen …':
+            'Lettura di {n} nuove e-mail …',
+        'E-Mails lesen …':
+            'Lettura e-mail …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            "Aggiornato alle {zeit} – {n} allegati nell'elenco.",
+        'Abrufen …':
+            'Controllo …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Controllo automatico non riuscito:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'E-mail completa con intestazione ({n} immagini)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Questa e-mail ha {n} allegato/i (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'immagine nel testo',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            "Immagine dal testo dell'e-mail, aggiunta come allegato",
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} allegati, {neu} non ancora stampati',
+        'Bitte zuerst anmelden.':
+            "Effettua prima l'accesso.",
+        'Lade E-Mail':
+            'Caricamento e-mail',
+        'Lade Anhang':
+            'Caricamento allegato',
+        'Zielordner wählen':
+            'Scegli cartella di destinazione',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} file salvati in {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Seleziona prima gli allegati (o evidenzia le righe).',
+        '{n} Anhang/Anhänge drucken':
+            'Stampa {n} allegato/i',
+        'Drucken abgebrochen.':
+            'Stampa annullata.',
+        'Drucke {datei} …':
+            'Stampa di {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} allegato/i inviato/i a «{drucker}».',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Alcuni file non sono stati stampati:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Seleziona prima delle voci.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            "Rimuovere {n} voce/i dall'elenco?",
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Le e-mail nella casella restano invariate.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} voce/i rimossa/e.',
+        'Datum':
+            'Data',
+        'Absender':
+            'Mittente',
+        'Betreff':
+            'Oggetto',
+        'Datei':
+            'File',
+        'Anhänge':
+            'Allegati',
+        'Typ':
+            'Tipo',
+        'Größe':
+            'Dimensione',
+        'Gedruckt':
+            'Stampato',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Gmail richiede una password per le app (non la password normale): Account Google → Sicurezza → attiva la verifica in due passaggi → Password per le app. Inserisci qui la password di 16 caratteri.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            "Per GMX, consenti prima l'accesso IMAP nella webmail (Impostazioni → POP3/IMAP). Con la verifica in due passaggi usa una password per le app.",
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            "Per WEB.DE, consenti prima l'accesso IMAP nella webmail (Impostazioni → POP3/IMAP). Con la verifica in due passaggi usa una password per le app.",
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            "Per T-Online, crea una «password per programmi e-mail» nell'E-Mail-Center e inseriscila qui.",
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'La normale password della casella e-mail.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            "Per Yahoo, crea una password per le app nelle impostazioni dell'account e inseriscila qui.",
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'Per iCloud, crea una password specifica per app su appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            "Server e porta si trovano nella guida del tuo provider («server IMAP»). Nota: Outlook.com/Hotmail non consente più l'accesso con password.",
+        'Anderer Anbieter (IMAP)':
+            'Altro provider (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail tramite API Google (credentials.json proprio, avanzato)',
+        '&Datei':
+            '&File',
+        'Beenden':
+            'Esci dal programma',
+        '&Einstellungen':
+            '&Impostazioni',
+        'Einstellungen …':
+            'Impostazioni …',
+        '&Lizenz':
+            '&Licenza',
+        'Lizenz anzeigen / eingeben …':
+            'Mostra / inserisci licenza …',
+        'Lizenz kaufen …':
+            'Acquista licenza …',
+        'Bedienungsanleitung':
+            "Guida all'uso",
+        'Support kontaktieren …':
+            'Contatta il supporto …',
+        'Datenordner öffnen':
+            'Apri cartella dati',
+        'Über {app}':
+            'Informazioni su {app}',
+        'Version {v}':
+            'Versione {v}',
+        'Support:':
+            'Supporto:',
+        'Einstellungen':
+            'Impostazioni',
+        'Sprache:':
+            'Lingua:',
+        'Design:':
+            'Tema:',
+        'Hell':
+            'Chiaro',
+        'Dunkel':
+            'Scuro',
+        'Wie Windows':
+            'Come Windows',
+        'Mit Windows starten':
+            'Avvia con Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            "All'avvio di Windows, avvia solo nell'area di notifica (accanto all'orologio)",
+        'Beim Schließen im Infobereich weiterlaufen':
+            "Continua nell'area di notifica alla chiusura",
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Mostra un avviso quando arrivano nuovi allegati',
+        'Schriftgröße:':
+            'Dimensione carattere:',
+        'Normal':
+            'Normale',
+        'Groß':
+            'Grande',
+        'Sehr groß':
+            'Molto grande',
+        'Allgemein':
+            'Generale',
+        'Darstellung':
+            'Aspetto',
+        'Speichern':
+            'Salva',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'La lingua verrà applicata al riavvio del programma. Riavviare ora?',
+        'Autostart konnte nicht geändert werden:':
+            "Impossibile modificare l'avvio automatico:",
+        'Öffnen':
+            'Apri',
+        '{n} neue Anhänge':
+            '{n} nuovi allegati',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            "{app} continua nell'area di notifica. Esci con clic destro sull'icona.",
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            "Nuovi: {n} allegati dall'ultimo controllo",
+    },
+    'pt': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'Nenhuma conta de e-mail configurada.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Servidor {server} inacessível ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Acesso recusado. Verifique o endereço de e-mail e a palavra-passe. Gmail, Yahoo, iCloud e contas com verificação em dois passos precisam de uma palavra-passe de aplicação.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Pasta «{ordner}» não encontrada.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'O e-mail já não existe no servidor.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'Não foi possível ler a imagem: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'Não foi possível iniciar a impressora.',
+        'Lizenziert für: {name}':
+            'Licenciado para: {name}',
+        'Testversion: noch 1 Tag':
+            'Versão de teste: falta 1 dia',
+        'Testversion: noch {n} Tage':
+            'Versão de teste: faltam {n} dias',
+        'Testphase abgelaufen':
+            'Período de teste terminado',
+        'Lizenz':
+            'Licença',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            'Pode experimentar o {app} gratuitamente e sem limites durante {n} dias. Depois, para imprimir é necessária uma chave de licença. A lista e a pré-visualização continuam a funcionar.',
+        'Lizenz kaufen:':
+            'Comprar licença:',
+        'Fragen:':
+            'Dúvidas:',
+        'Lizenzschlüssel hier einfügen:':
+            'Cole aqui a sua chave de licença:',
+        'Aktivieren':
+            'Ativar',
+        'Schließen':
+            'Fechar',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Obrigado! O {app} está agora licenciado para:',
+        'E-Mail-Konto einrichten':
+            'Configurar conta de e-mail',
+        'name@beispiel.de':
+            'nome@exemplo.pt',
+        'App-Passwort bzw. Passwort':
+            'Palavra-passe de aplicação ou palavra-passe',
+        '(gespeichert)':
+            '(guardada)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Pasta a pesquisar. Predefinição: INBOX (caixa de entrada)',
+        'credentials.json auswählen …':
+            'Escolher credentials.json …',
+        'Anbieter:':
+            'Fornecedor:',
+        'E-Mail-Adresse:':
+            'Endereço de e-mail:',
+        'Passwort:':
+            'Palavra-passe:',
+        'IMAP-Server:':
+            'Servidor IMAP:',
+        'Port (SSL):':
+            'Porta (SSL):',
+        'Ordner:':
+            'Pasta:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'O programa apenas lê. Não apaga, move nem marca e-mails. A palavra-passe é guardada encriptada apenas neste PC.',
+        'Verbindung prüfen und speichern':
+            'Testar ligação e guardar',
+        'Abbrechen':
+            'Cancelar',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            'Para utilizadores avançados: precisa de um projeto Google Cloud próprio com a API do Gmail ativa e um ficheiro de cliente OAuth (aplicação de ambiente de trabalho). Com IMAP e palavra-passe de aplicação («Gmail / Google Workspace») é mais simples.',
+        'credentials.json ist vorhanden.':
+            'credentials.json está presente.',
+        'JSON-Dateien (*.json)':
+            'Ficheiros JSON (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'Este não é um ficheiro de cliente OAuth do tipo «Aplicação de ambiente de trabalho».',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Escolha primeiro o credentials.json.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Preencha o endereço de e-mail, a palavra-passe e o servidor.',
+        'Nicht angemeldet':
+            'Sem sessão iniciada',
+        'Anmelden':
+            'Iniciar sessão',
+        'Abmelden':
+            'Terminar sessão',
+        'E-Mail-Konto einrichten …':
+            'Configurar conta de e-mail …',
+        'Lizenz …':
+            'Licença …',
+        'Konto:':
+            'Conta:',
+        'Suche':
+            'Pesquisa',
+        ' Tage':
+            ' dias',
+        'Zeitraum: letzte':
+            'Período: últimos',
+        'Gedruckte ausblenden':
+            'Ocultar impressos',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Ocultar imagens/logótipos incorporados',
+        'Kopffeld mitdrucken':
+            'Imprimir cabeçalho',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'Em e-mails sem anexos com imagens no texto: imprimir o e-mail completo com remetente, destinatário, data, assunto e conteúdo num só documento. Desligado: imprimir só as imagens.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filtrar por remetente, assunto, ficheiro …',
+        'E-Mails jetzt abrufen':
+            'Verificar e-mails agora',
+        'Automatisch abrufen alle':
+            'Verificar automaticamente a cada',
+        'Sek.':
+            's',
+        'Öffnen / Vorschau':
+            'Abrir / pré-visualizar',
+        'Drucken':
+            'Imprimir',
+        'Speichern unter …':
+            'Guardar como …',
+        'Als gedruckt markieren':
+            'Marcar como impresso',
+        'Als nicht gedruckt markieren':
+            'Marcar como não impresso',
+        'Aus Liste entfernen':
+            'Remover da lista',
+        'Alle auswählen':
+            'Selecionar tudo',
+        'Markierte löschen':
+            'Eliminar assinalados',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'Remove as entradas assinaladas da lista (nada é apagado na caixa de correio)',
+        'Schwarzweiß':
+            'Preto e branco',
+        'Farbe':
+            'Cores',
+        'Druckdialog anzeigen':
+            'Mostrar caixa de impressão',
+        'Angehakte drucken':
+            'Imprimir assinalados',
+        'Drucker:':
+            'Impressora:',
+        'Kopien:':
+            'Cópias:',
+        'Druck:':
+            'Modo:',
+        'Lizenz eingeben / kaufen …':
+            'Introduzir / comprar licença …',
+        'Die Testphase ist abgelaufen.':
+            'O período de teste terminou.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Introduza uma chave de licença para imprimir e guardar.',
+        'Fehler:':
+            'Erro:',
+        '(kein Drucker gefunden)':
+            '(nenhuma impressora encontrada)',
+        'Anmeldung wird wiederhergestellt …':
+            'A restaurar sessão …',
+        'Bitte anmelden.':
+            'Inicie sessão.',
+        'Verbinde mit {server} …':
+            'A ligar a {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Falha ao iniciar sessão:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Bem-vindo! Configure primeiro a sua conta de e-mail.',
+        'Es fehlt noch die Datei credentials.json.':
+            'Falta o ficheiro credentials.json.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Escolha-o em «Configurar conta de e-mail …».',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'A abrir o navegador – inicie sessão na Google …',
+        'angemeldet':
+            'sessão iniciada',
+        'Angemeldet als {konto}':
+            'Sessão iniciada como {konto}',
+        'Wirklich abmelden?':
+            'Terminar sessão mesmo?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Sessão terminada. A palavra-passe guardada foi apagada.',
+        'Suche nach E-Mails mit Anhängen …':
+            'A procurar e-mails com anexos …',
+        '{n} neue E-Mails werden gelesen …':
+            'A ler {n} e-mails novos …',
+        'E-Mails lesen …':
+            'A ler e-mails …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Atualizado às {zeit} – {n} anexos na lista.',
+        'Abrufen …':
+            'A verificar …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Falha na verificação automática:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'E-mail completo com cabeçalho ({n} imagens)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Este e-mail tem {n} anexo(s) (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'imagem no texto',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'Imagem do texto do e-mail, adicionada como anexo',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} anexos, {neu} ainda não impressos',
+        'Bitte zuerst anmelden.':
+            'Inicie sessão primeiro.',
+        'Lade E-Mail':
+            'A carregar e-mail',
+        'Lade Anhang':
+            'A carregar anexo',
+        'Zielordner wählen':
+            'Escolher pasta de destino',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} ficheiro(s) guardado(s) em {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Assinale primeiro os anexos (ou selecione linhas).',
+        '{n} Anhang/Anhänge drucken':
+            'Imprimir {n} anexo(s)',
+        'Drucken abgebrochen.':
+            'Impressão cancelada.',
+        'Drucke {datei} …':
+            'A imprimir {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} anexo(s) enviado(s) para «{drucker}».',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Alguns ficheiros não puderam ser impressos:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Assinale ou selecione primeiro as entradas.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            'Remover {n} entrada(s) da lista?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Os e-mails na caixa de correio ficam inalterados.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} entrada(s) removida(s).',
+        'Datum':
+            'Data',
+        'Absender':
+            'Remetente',
+        'Betreff':
+            'Assunto',
+        'Datei':
+            'Ficheiro',
+        'Anhänge':
+            'Anexos',
+        'Typ':
+            'Tipo',
+        'Größe':
+            'Tamanho',
+        'Gedruckt':
+            'Impresso',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'O Gmail precisa de uma palavra-passe de aplicação (não a sua palavra-passe normal): Conta Google → Segurança → ativar verificação em dois passos → Palavras-passe de aplicações. Introduza aqui a palavra-passe de 16 caracteres.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'No GMX, permita primeiro o acesso IMAP no webmail (Definições → POP3/IMAP). Com verificação em dois passos, use uma palavra-passe de aplicação.',
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'No WEB.DE, permita primeiro o acesso IMAP no webmail (Definições → POP3/IMAP). Com verificação em dois passos, use uma palavra-passe de aplicação.',
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            'Na T-Online, crie uma «palavra-passe para programas de e-mail» no E-Mail-Center e introduza-a aqui.',
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'A palavra-passe normal da sua caixa de correio.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            'No Yahoo, crie uma palavra-passe de aplicação nas definições da conta e introduza-a aqui.',
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'No iCloud, crie uma palavra-passe específica da app em appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            'Encontra o servidor e a porta na ajuda do seu fornecedor («servidor IMAP»). Nota: o Outlook.com/Hotmail já não permite iniciar sessão com palavra-passe.',
+        'Anderer Anbieter (IMAP)':
+            'Outro fornecedor (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail via API Google (credentials.json próprio, avançado)',
+        '&Datei':
+            '&Ficheiro',
+        'Beenden':
+            'Sair',
+        '&Einstellungen':
+            '&Definições',
+        'Einstellungen …':
+            'Definições …',
+        '&Lizenz':
+            '&Licença',
+        'Lizenz anzeigen / eingeben …':
+            'Ver / introduzir licença …',
+        'Lizenz kaufen …':
+            'Comprar licença …',
+        'Bedienungsanleitung':
+            'Manual de utilização',
+        'Support kontaktieren …':
+            'Contactar suporte …',
+        'Datenordner öffnen':
+            'Abrir pasta de dados',
+        'Über {app}':
+            'Acerca do {app}',
+        'Version {v}':
+            'Versão {v}',
+        'Support:':
+            'Suporte:',
+        'Einstellungen':
+            'Definições',
+        'Sprache:':
+            'Idioma:',
+        'Design:':
+            'Tema:',
+        'Hell':
+            'Claro',
+        'Dunkel':
+            'Escuro',
+        'Wie Windows':
+            'Como o Windows',
+        'Mit Windows starten':
+            'Iniciar com o Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'Ao iniciar o Windows, iniciar apenas na área de notificação (junto ao relógio)',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Continuar na área de notificação ao fechar',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Mostrar aviso quando chegarem novos anexos',
+        'Schriftgröße:':
+            'Tamanho da letra:',
+        'Normal':
+            'Normal',
+        'Groß':
+            'Grande',
+        'Sehr groß':
+            'Muito grande',
+        'Allgemein':
+            'Geral',
+        'Darstellung':
+            'Aspeto',
+        'Speichern':
+            'Guardar',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'O idioma será aplicado após reiniciar o programa. Reiniciar agora?',
+        'Autostart konnte nicht geändert werden:':
+            'Não foi possível alterar o arranque automático:',
+        'Öffnen':
+            'Abrir',
+        '{n} neue Anhänge':
+            '{n} anexos novos',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            'O {app} continua na área de notificação. Saia com clique direito no ícone.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Novo: {n} anexos desde a última verificação',
+    },
+    'nl': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'Geen e-mailaccount ingesteld.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Server {server} niet bereikbaar ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Aanmelding geweigerd. Controleer e-mailadres en wachtwoord. Gmail, Yahoo, iCloud en accounts met tweestapsverificatie hebben een app-wachtwoord nodig.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Map ‘{ordner}’ niet gevonden.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'E-mail niet meer op de server gevonden.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'Afbeelding kon niet worden gelezen: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'Printer kon niet worden gestart.',
+        'Lizenziert für: {name}':
+            'Gelicentieerd aan: {name}',
+        'Testversion: noch 1 Tag':
+            'Proefversie: nog 1 dag',
+        'Testversion: noch {n} Tage':
+            'Proefversie: nog {n} dagen',
+        'Testphase abgelaufen':
+            'Proefperiode verlopen',
+        'Lizenz':
+            'Licentie',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            'U kunt {app} {n} dagen gratis en zonder beperkingen uitproberen. Daarna is voor afdrukken een licentiesleutel nodig. De lijst en het voorbeeld blijven werken.',
+        'Lizenz kaufen:':
+            'Licentie kopen:',
+        'Fragen:':
+            'Vragen:',
+        'Lizenzschlüssel hier einfügen:':
+            'Plak hier uw licentiesleutel:',
+        'Aktivieren':
+            'Activeren',
+        'Schließen':
+            'Sluiten',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Bedankt! {app} is nu gelicentieerd aan:',
+        'E-Mail-Konto einrichten':
+            'E-mailaccount instellen',
+        'name@beispiel.de':
+            'naam@voorbeeld.nl',
+        'App-Passwort bzw. Passwort':
+            'App-wachtwoord of wachtwoord',
+        '(gespeichert)':
+            '(opgeslagen)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Map die wordt doorzocht. Standaard: INBOX (postvak in)',
+        'credentials.json auswählen …':
+            'credentials.json kiezen …',
+        'Anbieter:':
+            'Provider:',
+        'E-Mail-Adresse:':
+            'E-mailadres:',
+        'Passwort:':
+            'Wachtwoord:',
+        'IMAP-Server:':
+            'IMAP-server:',
+        'Port (SSL):':
+            'Poort (SSL):',
+        'Ordner:':
+            'Map:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'Het programma leest alleen. Het verwijdert, verplaatst of markeert geen e-mails. Het wachtwoord wordt versleuteld alleen op deze pc opgeslagen.',
+        'Verbindung prüfen und speichern':
+            'Verbinding testen en opslaan',
+        'Abbrechen':
+            'Annuleren',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            'Voor gevorderden: u hebt een eigen Google Cloud-project nodig met de Gmail-API ingeschakeld en een OAuth-clientbestand (desktop-app). Met IMAP en een app-wachtwoord (‘Gmail / Google Workspace’) gaat het eenvoudiger.',
+        'credentials.json ist vorhanden.':
+            'credentials.json is aanwezig.',
+        'JSON-Dateien (*.json)':
+            'JSON-bestanden (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'Dit is geen OAuth-clientbestand van het type ‘Desktop-app’.',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Kies eerst de credentials.json.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Vul e-mailadres, wachtwoord en server in.',
+        'Nicht angemeldet':
+            'Niet aangemeld',
+        'Anmelden':
+            'Aanmelden',
+        'Abmelden':
+            'Afmelden',
+        'E-Mail-Konto einrichten …':
+            'E-mailaccount instellen …',
+        'Lizenz …':
+            'Licentie …',
+        'Konto:':
+            'Account:',
+        'Suche':
+            'Zoeken',
+        ' Tage':
+            ' dagen',
+        'Zeitraum: letzte':
+            'Periode: laatste',
+        'Gedruckte ausblenden':
+            'Afgedrukte verbergen',
+        'Eingebettete Bilder/Logos ausblenden':
+            "Ingesloten afbeeldingen/logo's verbergen",
+        'Kopffeld mitdrucken':
+            'Kopregels mee afdrukken',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'Bij e-mails zonder bijlage met afbeeldingen in de tekst: de hele e-mail met afzender, ontvanger, datum, onderwerp en inhoud als één document afdrukken. Uit: alleen de afbeeldingen afdrukken.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filteren op afzender, onderwerp, bestand …',
+        'E-Mails jetzt abrufen':
+            'Nu e-mails ophalen',
+        'Automatisch abrufen alle':
+            'Automatisch ophalen elke',
+        'Sek.':
+            'sec.',
+        'Öffnen / Vorschau':
+            'Openen / voorbeeld',
+        'Drucken':
+            'Afdrukken',
+        'Speichern unter …':
+            'Opslaan als …',
+        'Als gedruckt markieren':
+            'Markeren als afgedrukt',
+        'Als nicht gedruckt markieren':
+            'Markeren als niet afgedrukt',
+        'Aus Liste entfernen':
+            'Uit lijst verwijderen',
+        'Alle auswählen':
+            'Alles selecteren',
+        'Markierte löschen':
+            'Aangevinkte verwijderen',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'Verwijdert de aangevinkte items uit de lijst (in de mailbox wordt niets verwijderd)',
+        'Schwarzweiß':
+            'Zwart-wit',
+        'Farbe':
+            'Kleur',
+        'Druckdialog anzeigen':
+            'Afdrukvenster tonen',
+        'Angehakte drucken':
+            'Aangevinkte afdrukken',
+        'Drucker:':
+            'Printer:',
+        'Kopien:':
+            'Kopieën:',
+        'Druck:':
+            'Modus:',
+        'Lizenz eingeben / kaufen …':
+            'Licentie invoeren / kopen …',
+        'Die Testphase ist abgelaufen.':
+            'De proefperiode is verlopen.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Voer een licentiesleutel in om af te drukken en op te slaan.',
+        'Fehler:':
+            'Fout:',
+        '(kein Drucker gefunden)':
+            '(geen printer gevonden)',
+        'Anmeldung wird wiederhergestellt …':
+            'Aanmelding wordt hersteld …',
+        'Bitte anmelden.':
+            'Meld u aan.',
+        'Verbinde mit {server} …':
+            'Verbinden met {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Aanmelden mislukt:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Welkom! Stel eerst uw e-mailaccount in.',
+        'Es fehlt noch die Datei credentials.json.':
+            'Het bestand credentials.json ontbreekt.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Kies het onder ‘E-mailaccount instellen …’.',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Browser wordt geopend – meld u aan bij Google …',
+        'angemeldet':
+            'aangemeld',
+        'Angemeldet als {konto}':
+            'Aangemeld als {konto}',
+        'Wirklich abmelden?':
+            'Echt afmelden?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Afgemeld. Het opgeslagen wachtwoord is verwijderd.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Zoeken naar e-mails met bijlagen …',
+        '{n} neue E-Mails werden gelesen …':
+            '{n} nieuwe e-mails worden gelezen …',
+        'E-Mails lesen …':
+            'E-mails lezen …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Bijgewerkt om {zeit} – {n} bijlagen in de lijst.',
+        'Abrufen …':
+            'Ophalen …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Automatisch ophalen mislukt:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'Hele e-mail met kopregels ({n} afbeeldingen)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Deze e-mail heeft {n} bijlage(n) (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'afbeelding in tekst',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'Afbeelding uit de e-mailtekst, als bijlage overgenomen',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} bijlagen, waarvan {neu} nog niet afgedrukt',
+        'Bitte zuerst anmelden.':
+            'Meld u eerst aan.',
+        'Lade E-Mail':
+            'E-mail laden',
+        'Lade Anhang':
+            'Bijlage laden',
+        'Zielordner wählen':
+            'Doelmap kiezen',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} bestand(en) opgeslagen in {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Vink eerst bijlagen aan (of selecteer rijen).',
+        '{n} Anhang/Anhänge drucken':
+            '{n} bijlage(n) afdrukken',
+        'Drucken abgebrochen.':
+            'Afdrukken geannuleerd.',
+        'Drucke {datei} …':
+            '{datei} wordt afgedrukt …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} bijlage(n) verzonden naar ‘{drucker}’.',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Sommige bestanden konden niet worden afgedrukt:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Vink eerst items aan of selecteer ze.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            '{n} item(s) uit de lijst verwijderen?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'De e-mails in de mailbox blijven ongewijzigd.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} item(s) verwijderd.',
+        'Datum':
+            'Datum',
+        'Absender':
+            'Afzender',
+        'Betreff':
+            'Onderwerp',
+        'Datei':
+            'Bestand',
+        'Anhänge':
+            'Bijlagen',
+        'Typ':
+            'Type',
+        'Größe':
+            'Grootte',
+        'Gedruckt':
+            'Afgedrukt',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Gmail heeft een app-wachtwoord nodig (niet uw normale wachtwoord): Google-account → Beveiliging → verificatie in twee stappen inschakelen → App-wachtwoorden. Voer hier het wachtwoord van 16 tekens in.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'Sta bij GMX eerst IMAP-toegang toe in de webmail (Instellingen → POP3/IMAP). Met tweestapsverificatie: gebruik een app-wachtwoord.',
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'Sta bij WEB.DE eerst IMAP-toegang toe in de webmail (Instellingen → POP3/IMAP). Met tweestapsverificatie: gebruik een app-wachtwoord.',
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            "Maak bij T-Online in het E-Mail-Center een apart ‘wachtwoord voor e-mailprogramma's’ aan en voer het hier in.",
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'Uw normale wachtwoord van de mailbox.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            'Maak bij Yahoo een app-wachtwoord aan in de accountinstellingen en voer het hier in.',
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'Maak bij iCloud een app-specifiek wachtwoord aan op appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            'Server en poort vindt u in de help van uw e-mailprovider (zoek op ‘IMAP-server’). Let op: Outlook.com/Hotmail staat aanmelden met wachtwoord niet meer toe.',
+        'Anderer Anbieter (IMAP)':
+            'Andere provider (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail via Google-API (eigen credentials.json, gevorderd)',
+        '&Datei':
+            '&Bestand',
+        'Beenden':
+            'Afsluiten',
+        '&Einstellungen':
+            '&Instellingen',
+        'Einstellungen …':
+            'Instellingen …',
+        '&Lizenz':
+            '&Licentie',
+        'Lizenz anzeigen / eingeben …':
+            'Licentie tonen / invoeren …',
+        'Lizenz kaufen …':
+            'Licentie kopen …',
+        'Bedienungsanleitung':
+            'Handleiding',
+        'Support kontaktieren …':
+            'Contact met support …',
+        'Datenordner öffnen':
+            'Gegevensmap openen',
+        'Über {app}':
+            'Over {app}',
+        'Version {v}':
+            'Versie {v}',
+        'Support:':
+            'Support:',
+        'Einstellungen':
+            'Instellingen',
+        'Sprache:':
+            'Taal:',
+        'Design:':
+            'Thema:',
+        'Hell':
+            'Licht',
+        'Dunkel':
+            'Donker',
+        'Wie Windows':
+            'Zoals Windows',
+        'Mit Windows starten':
+            'Starten met Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'Bij het starten van Windows alleen in het systeemvak (naast de klok) starten',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Bij sluiten in het systeemvak blijven draaien',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Melding tonen als er nieuwe bijlagen binnenkomen',
+        'Schriftgröße:':
+            'Lettergrootte:',
+        'Normal':
+            'Normaal',
+        'Groß':
+            'Groot',
+        'Sehr groß':
+            'Zeer groot',
+        'Allgemein':
+            'Algemeen',
+        'Darstellung':
+            'Weergave',
+        'Speichern':
+            'Opslaan',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'De taal wordt toegepast na een herstart van het programma. Nu herstarten?',
+        'Autostart konnte nicht geändert werden:':
+            'Automatisch starten kon niet worden gewijzigd:',
+        'Öffnen':
+            'Openen',
+        '{n} neue Anhänge':
+            '{n} nieuwe bijlagen',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            '{app} blijft in het systeemvak draaien. Afsluiten via rechtsklik op het pictogram.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Nieuw: {n} bijlagen sinds de laatste keer ophalen',
+    },
+    'pl': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'Nie skonfigurowano konta e-mail.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Serwer {server} jest nieosiągalny ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Logowanie odrzucone. Sprawdź adres e-mail i hasło. Gmail, Yahoo, iCloud i konta z weryfikacją dwuetapową wymagają hasła aplikacji.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Nie znaleziono folderu „{ordner}”.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'Wiadomości nie ma już na serwerze.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'Nie można odczytać obrazu: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'Nie można uruchomić drukarki.',
+        'Lizenziert für: {name}':
+            'Licencja dla: {name}',
+        'Testversion: noch 1 Tag':
+            'Wersja próbna: został 1 dzień',
+        'Testversion: noch {n} Tage':
+            'Wersja próbna: zostało {n} dni',
+        'Testphase abgelaufen':
+            'Okres próbny zakończony',
+        'Lizenz':
+            'Licencja',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            'Możesz testować {app} za darmo i bez ograniczeń przez {n} dni. Potem do drukowania potrzebny jest klucz licencyjny. Lista i podgląd nadal działają.',
+        'Lizenz kaufen:':
+            'Kup licencję:',
+        'Fragen:':
+            'Pytania:',
+        'Lizenzschlüssel hier einfügen:':
+            'Wklej tutaj klucz licencyjny:',
+        'Aktivieren':
+            'Aktywuj',
+        'Schließen':
+            'Zamknij',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Dziękujemy! {app} jest teraz licencjonowany dla:',
+        'E-Mail-Konto einrichten':
+            'Konfiguracja konta e-mail',
+        'name@beispiel.de':
+            'nazwa@przyklad.pl',
+        'App-Passwort bzw. Passwort':
+            'Hasło aplikacji lub hasło',
+        '(gespeichert)':
+            '(zapisane)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Przeszukiwany folder. Domyślnie: INBOX (odebrane)',
+        'credentials.json auswählen …':
+            'Wybierz credentials.json …',
+        'Anbieter:':
+            'Dostawca:',
+        'E-Mail-Adresse:':
+            'Adres e-mail:',
+        'Passwort:':
+            'Hasło:',
+        'IMAP-Server:':
+            'Serwer IMAP:',
+        'Port (SSL):':
+            'Port (SSL):',
+        'Ordner:':
+            'Folder:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'Program tylko odczytuje. Nie usuwa, nie przenosi i nie oznacza wiadomości. Hasło jest zapisane w postaci zaszyfrowanej tylko na tym komputerze.',
+        'Verbindung prüfen und speichern':
+            'Sprawdź połączenie i zapisz',
+        'Abbrechen':
+            'Anuluj',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            'Dla zaawansowanych: potrzebny jest własny projekt Google Cloud z włączonym Gmail API i plikiem klienta OAuth (aplikacja komputerowa). Prościej jest przez IMAP z hasłem aplikacji („Gmail / Google Workspace”).',
+        'credentials.json ist vorhanden.':
+            'Plik credentials.json jest dostępny.',
+        'JSON-Dateien (*.json)':
+            'Pliki JSON (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'To nie jest plik klienta OAuth typu „Aplikacja komputerowa”.',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Najpierw wybierz plik credentials.json.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Uzupełnij adres e-mail, hasło i serwer.',
+        'Nicht angemeldet':
+            'Nie zalogowano',
+        'Anmelden':
+            'Zaloguj',
+        'Abmelden':
+            'Wyloguj',
+        'E-Mail-Konto einrichten …':
+            'Konfiguracja konta e-mail …',
+        'Lizenz …':
+            'Licencja …',
+        'Konto:':
+            'Konto:',
+        'Suche':
+            'Wyszukiwanie',
+        ' Tage':
+            ' dni',
+        'Zeitraum: letzte':
+            'Okres: ostatnie',
+        'Gedruckte ausblenden':
+            'Ukryj wydrukowane',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Ukryj osadzone obrazy/logo',
+        'Kopffeld mitdrucken':
+            'Drukuj nagłówek',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'Dla wiadomości bez załączników z obrazami w treści: drukuj całą wiadomość z nadawcą, odbiorcą, datą, tematem i treścią jako jeden dokument. Wyłączone: drukuj tylko obrazy.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Filtruj wg nadawcy, tematu, pliku …',
+        'E-Mails jetzt abrufen':
+            'Sprawdź pocztę teraz',
+        'Automatisch abrufen alle':
+            'Sprawdzaj automatycznie co',
+        'Sek.':
+            's',
+        'Öffnen / Vorschau':
+            'Otwórz / podgląd',
+        'Drucken':
+            'Drukuj',
+        'Speichern unter …':
+            'Zapisz jako …',
+        'Als gedruckt markieren':
+            'Oznacz jako wydrukowane',
+        'Als nicht gedruckt markieren':
+            'Oznacz jako niewydrukowane',
+        'Aus Liste entfernen':
+            'Usuń z listy',
+        'Alle auswählen':
+            'Zaznacz wszystko',
+        'Markierte löschen':
+            'Usuń zaznaczone',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'Usuwa zaznaczone pozycje z listy (w skrzynce nic nie jest usuwane)',
+        'Schwarzweiß':
+            'Czarno-białe',
+        'Farbe':
+            'Kolor',
+        'Druckdialog anzeigen':
+            'Pokaż okno drukowania',
+        'Angehakte drucken':
+            'Drukuj zaznaczone',
+        'Drucker:':
+            'Drukarka:',
+        'Kopien:':
+            'Kopie:',
+        'Druck:':
+            'Tryb:',
+        'Lizenz eingeben / kaufen …':
+            'Wpisz / kup licencję …',
+        'Die Testphase ist abgelaufen.':
+            'Okres próbny się zakończył.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Aby drukować i zapisywać, wpisz klucz licencyjny.',
+        'Fehler:':
+            'Błąd:',
+        '(kein Drucker gefunden)':
+            '(nie znaleziono drukarki)',
+        'Anmeldung wird wiederhergestellt …':
+            'Przywracanie logowania …',
+        'Bitte anmelden.':
+            'Zaloguj się.',
+        'Verbinde mit {server} …':
+            'Łączenie z {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Logowanie nie powiodło się:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Witamy! Najpierw skonfiguruj konto e-mail.',
+        'Es fehlt noch die Datei credentials.json.':
+            'Brakuje pliku credentials.json.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Wybierz go w „Konfiguracja konta e-mail …”.',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Otwieranie przeglądarki – zaloguj się w Google …',
+        'angemeldet':
+            'zalogowano',
+        'Angemeldet als {konto}':
+            'Zalogowano jako {konto}',
+        'Wirklich abmelden?':
+            'Na pewno wylogować?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Wylogowano. Zapisane hasło zostało usunięte.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Szukanie wiadomości z załącznikami …',
+        '{n} neue E-Mails werden gelesen …':
+            'Odczyt {n} nowych wiadomości …',
+        'E-Mails lesen …':
+            'Odczyt wiadomości …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Zaktualizowano o {zeit} – {n} załączników na liście.',
+        'Abrufen …':
+            'Sprawdzanie …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Automatyczne sprawdzanie nie powiodło się:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'Cała wiadomość z nagłówkiem ({n} obrazów)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Ta wiadomość ma {n} załącznik(i) (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'obraz w treści',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'Obraz z treści wiadomości, dodany jako załącznik',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} załączników, w tym {neu} jeszcze niewydrukowanych',
+        'Bitte zuerst anmelden.':
+            'Najpierw się zaloguj.',
+        'Lade E-Mail':
+            'Ładowanie wiadomości',
+        'Lade Anhang':
+            'Ładowanie załącznika',
+        'Zielordner wählen':
+            'Wybierz folder docelowy',
+        '{n} Datei(en) gespeichert in {ordner}':
+            'Zapisano {n} plik(ów) w {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Najpierw zaznacz załączniki (lub wiersze).',
+        '{n} Anhang/Anhänge drucken':
+            'Drukuj {n} załącznik(i)',
+        'Drucken abgebrochen.':
+            'Drukowanie anulowane.',
+        'Drucke {datei} …':
+            'Drukowanie {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            'Wysłano {n} załącznik(i) do „{drucker}”.',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Niektórych plików nie udało się wydrukować:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Najpierw zaznacz pozycje.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            'Usunąć {n} pozycję/pozycji z listy?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Wiadomości w skrzynce pozostaną bez zmian.',
+        '{n} Eintrag/Einträge gelöscht.':
+            'Usunięto {n} pozycję/pozycji.',
+        'Datum':
+            'Data',
+        'Absender':
+            'Nadawca',
+        'Betreff':
+            'Temat',
+        'Datei':
+            'Plik',
+        'Anhänge':
+            'Załączniki',
+        'Typ':
+            'Typ',
+        'Größe':
+            'Rozmiar',
+        'Gedruckt':
+            'Wydrukowano',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Gmail wymaga hasła aplikacji (nie zwykłego hasła): Konto Google → Bezpieczeństwo → włącz weryfikację dwuetapową → Hasła aplikacji. Wpisz tutaj 16-znakowe hasło.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'W GMX najpierw zezwól na dostęp IMAP w poczcie WWW (Ustawienia → POP3/IMAP). Przy weryfikacji dwuetapowej użyj hasła aplikacji.',
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'W WEB.DE najpierw zezwól na dostęp IMAP w poczcie WWW (Ustawienia → POP3/IMAP). Przy weryfikacji dwuetapowej użyj hasła aplikacji.',
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            'W T-Online utwórz w E-Mail-Center osobne „hasło do programów pocztowych” i wpisz je tutaj.',
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'Twoje zwykłe hasło do skrzynki pocztowej.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            'W Yahoo utwórz hasło aplikacji w ustawieniach konta i wpisz je tutaj.',
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'W iCloud utwórz hasło dla aplikacji na appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            'Serwer i port znajdziesz w pomocy swojego dostawcy poczty (hasło „serwer IMAP”). Uwaga: Outlook.com/Hotmail nie pozwala już logować się hasłem.',
+        'Anderer Anbieter (IMAP)':
+            'Inny dostawca (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail przez Google API (własny credentials.json, zaawansowane)',
+        '&Datei':
+            '&Plik',
+        'Beenden':
+            'Zakończ',
+        '&Einstellungen':
+            '&Ustawienia',
+        'Einstellungen …':
+            'Ustawienia …',
+        '&Lizenz':
+            '&Licencja',
+        'Lizenz anzeigen / eingeben …':
+            'Pokaż / wpisz licencję …',
+        'Lizenz kaufen …':
+            'Kup licencję …',
+        'Bedienungsanleitung':
+            'Instrukcja obsługi',
+        'Support kontaktieren …':
+            'Kontakt z pomocą …',
+        'Datenordner öffnen':
+            'Otwórz folder danych',
+        'Über {app}':
+            'O programie {app}',
+        'Version {v}':
+            'Wersja {v}',
+        'Support:':
+            'Pomoc:',
+        'Einstellungen':
+            'Ustawienia',
+        'Sprache:':
+            'Język:',
+        'Design:':
+            'Motyw:',
+        'Hell':
+            'Jasny',
+        'Dunkel':
+            'Ciemny',
+        'Wie Windows':
+            'Jak w Windows',
+        'Mit Windows starten':
+            'Uruchamiaj z Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'Przy starcie Windows uruchamiaj tylko w obszarze powiadomień (obok zegara)',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Po zamknięciu działaj dalej w obszarze powiadomień',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Pokazuj powiadomienie o nowych załącznikach',
+        'Schriftgröße:':
+            'Rozmiar czcionki:',
+        'Normal':
+            'Normalny',
+        'Groß':
+            'Duży',
+        'Sehr groß':
+            'Bardzo duży',
+        'Allgemein':
+            'Ogólne',
+        'Darstellung':
+            'Wygląd',
+        'Speichern':
+            'Zapisz',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'Język zostanie zmieniony po ponownym uruchomieniu programu. Uruchomić ponownie teraz?',
+        'Autostart konnte nicht geändert werden:':
+            'Nie można zmienić autostartu:',
+        'Öffnen':
+            'Otwórz',
+        '{n} neue Anhänge':
+            '{n} nowych załączników',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            '{app} działa dalej w obszarze powiadomień. Zakończ prawym kliknięciem ikony.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Nowe: {n} załączników od ostatniego sprawdzenia',
+    },
+    'ru': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'Учётная запись почты не настроена.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            'Сервер {server} недоступен ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Вход отклонён. Проверьте адрес и пароль. Для Gmail, Yahoo, iCloud и учётных записей с двухэтапной проверкой нужен пароль приложения.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            'Папка «{ordner}» не найдена.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'Письмо больше не найдено на сервере.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'Не удалось прочитать изображение: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'Не удалось запустить принтер.',
+        'Lizenziert für: {name}':
+            'Лицензия выдана: {name}',
+        'Testversion: noch 1 Tag':
+            'Пробная версия: остался 1 день',
+        'Testversion: noch {n} Tage':
+            'Пробная версия: осталось дней: {n}',
+        'Testphase abgelaufen':
+            'Пробный период истёк',
+        'Lizenz':
+            'Лицензия',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            'Вы можете бесплатно и без ограничений пользоваться {app} {n} дн. После этого для печати нужен лицензионный ключ. Список и предпросмотр продолжают работать.',
+        'Lizenz kaufen:':
+            'Купить лицензию:',
+        'Fragen:':
+            'Вопросы:',
+        'Lizenzschlüssel hier einfügen:':
+            'Вставьте сюда лицензионный ключ:',
+        'Aktivieren':
+            'Активировать',
+        'Schließen':
+            'Закрыть',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Спасибо! {app} теперь лицензирован для:',
+        'E-Mail-Konto einrichten':
+            'Настройка почтового ящика',
+        'name@beispiel.de':
+            'имя@пример.ru',
+        'App-Passwort bzw. Passwort':
+            'Пароль приложения или пароль',
+        '(gespeichert)':
+            '(сохранён)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Папка для поиска. По умолчанию: INBOX (входящие)',
+        'credentials.json auswählen …':
+            'Выбрать credentials.json …',
+        'Anbieter:':
+            'Провайдер:',
+        'E-Mail-Adresse:':
+            'Адрес эл. почты:',
+        'Passwort:':
+            'Пароль:',
+        'IMAP-Server:':
+            'IMAP-сервер:',
+        'Port (SSL):':
+            'Порт (SSL):',
+        'Ordner:':
+            'Папка:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'Программа только читает почту. Она не удаляет, не перемещает и не помечает письма. Пароль хранится в зашифрованном виде только на этом ПК.',
+        'Verbindung prüfen und speichern':
+            'Проверить подключение и сохранить',
+        'Abbrechen':
+            'Отмена',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            'Для опытных пользователей: нужен собственный проект Google Cloud с включённым Gmail API и файлом клиента OAuth (приложение для ПК). Проще через IMAP с паролем приложения («Gmail / Google Workspace»).',
+        'credentials.json ist vorhanden.':
+            'Файл credentials.json найден.',
+        'JSON-Dateien (*.json)':
+            'Файлы JSON (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'Это не файл клиента OAuth типа «Приложение для ПК».',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Сначала выберите credentials.json.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'Заполните адрес, пароль и сервер.',
+        'Nicht angemeldet':
+            'Вход не выполнен',
+        'Anmelden':
+            'Войти',
+        'Abmelden':
+            'Выйти',
+        'E-Mail-Konto einrichten …':
+            'Настройка почтового ящика …',
+        'Lizenz …':
+            'Лицензия …',
+        'Konto:':
+            'Ящик:',
+        'Suche':
+            'Поиск',
+        ' Tage':
+            ' дн.',
+        'Zeitraum: letzte':
+            'Период: последние',
+        'Gedruckte ausblenden':
+            'Скрыть напечатанные',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Скрыть встроенные изображения/логотипы',
+        'Kopffeld mitdrucken':
+            'Печатать заголовок',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'Для писем без вложений с изображениями в тексте: печатать всё письмо (отправитель, получатель, дата, тема, текст) одним документом. Выкл.: печатать только изображения.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Фильтр по отправителю, теме, файлу …',
+        'E-Mails jetzt abrufen':
+            'Проверить почту',
+        'Automatisch abrufen alle':
+            'Проверять автоматически каждые',
+        'Sek.':
+            'с',
+        'Öffnen / Vorschau':
+            'Открыть / просмотр',
+        'Drucken':
+            'Печать',
+        'Speichern unter …':
+            'Сохранить как …',
+        'Als gedruckt markieren':
+            'Отметить как напечатанное',
+        'Als nicht gedruckt markieren':
+            'Отметить как не напечатанное',
+        'Aus Liste entfernen':
+            'Убрать из списка',
+        'Alle auswählen':
+            'Выбрать все',
+        'Markierte löschen':
+            'Удалить отмеченные',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'Убирает отмеченные записи из списка (в почтовом ящике ничего не удаляется)',
+        'Schwarzweiß':
+            'Чёрно-белая',
+        'Farbe':
+            'Цветная',
+        'Druckdialog anzeigen':
+            'Показывать окно печати',
+        'Angehakte drucken':
+            'Печать отмеченных',
+        'Drucker:':
+            'Принтер:',
+        'Kopien:':
+            'Копии:',
+        'Druck:':
+            'Режим:',
+        'Lizenz eingeben / kaufen …':
+            'Ввести / купить лицензию …',
+        'Die Testphase ist abgelaufen.':
+            'Пробный период истёк.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Для печати и сохранения введите лицензионный ключ.',
+        'Fehler:':
+            'Ошибка:',
+        '(kein Drucker gefunden)':
+            '(принтер не найден)',
+        'Anmeldung wird wiederhergestellt …':
+            'Восстановление входа …',
+        'Bitte anmelden.':
+            'Выполните вход.',
+        'Verbinde mit {server} …':
+            'Подключение к {server} …',
+        'Anmeldung fehlgeschlagen:':
+            'Ошибка входа:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Добро пожаловать! Сначала настройте почтовый ящик.',
+        'Es fehlt noch die Datei credentials.json.':
+            'Отсутствует файл credentials.json.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            'Выберите его в «Настройка почтового ящика …».',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Открывается браузер – войдите в Google …',
+        'angemeldet':
+            'вход выполнен',
+        'Angemeldet als {konto}':
+            'Вход выполнен: {konto}',
+        'Wirklich abmelden?':
+            'Действительно выйти?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Выход выполнен. Сохранённый пароль удалён.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Поиск писем с вложениями …',
+        '{n} neue E-Mails werden gelesen …':
+            'Чтение новых писем: {n} …',
+        'E-Mails lesen …':
+            'Чтение писем …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            'Обновлено в {zeit} – вложений в списке: {n}.',
+        'Abrufen …':
+            'Проверка …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Ошибка автоматической проверки:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'Всё письмо с заголовком (изображений: {n})',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Вложений в письме (PDF/JPEG/PNG): {n}',
+        'Bild im Text':
+            'изображение в тексте',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'Изображение из текста письма, добавлено как вложение',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            'Вложений: {n}, ещё не напечатано: {neu}',
+        'Bitte zuerst anmelden.':
+            'Сначала выполните вход.',
+        'Lade E-Mail':
+            'Загрузка письма',
+        'Lade Anhang':
+            'Загрузка вложения',
+        'Zielordner wählen':
+            'Выберите папку',
+        '{n} Datei(en) gespeichert in {ordner}':
+            'Сохранено файлов: {n} в {ordner}',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Сначала отметьте вложения (или выделите строки).',
+        '{n} Anhang/Anhänge drucken':
+            'Печать вложений: {n}',
+        'Drucken abgebrochen.':
+            'Печать отменена.',
+        'Drucke {datei} …':
+            'Печать {datei} …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            'Отправлено на «{drucker}»: {n}.',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Не удалось напечатать некоторые файлы:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Сначала отметьте или выделите записи.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            'Убрать из списка записей: {n}?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Письма в почтовом ящике останутся без изменений.',
+        '{n} Eintrag/Einträge gelöscht.':
+            'Убрано записей: {n}.',
+        'Datum':
+            'Дата',
+        'Absender':
+            'Отправитель',
+        'Betreff':
+            'Тема',
+        'Datei':
+            'Файл',
+        'Anhänge':
+            'Вложения',
+        'Typ':
+            'Тип',
+        'Größe':
+            'Размер',
+        'Gedruckt':
+            'Напечатано',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Для Gmail нужен пароль приложения (не обычный пароль): Аккаунт Google → Безопасность → включить двухэтапную аутентификацию → Пароли приложений. Введите здесь 16-значный пароль.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'В GMX сначала разрешите доступ по IMAP в веб-почте (Настройки → POP3/IMAP). При двухфакторной защите используйте пароль приложения.',
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            'В WEB.DE сначала разрешите доступ по IMAP в веб-почте (Настройки → POP3/IMAP). При двухфакторной защите используйте пароль приложения.',
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            'В T-Online создайте в E-Mail-Center отдельный «пароль для почтовых программ» и введите его здесь.',
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'Обычный пароль вашего почтового ящика.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            'В Yahoo создайте пароль приложения в настройках аккаунта и введите его здесь.',
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'В iCloud создайте пароль для приложения на appleid.apple.com.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            'Сервер и порт указаны в справке вашего почтового провайдера (ищите «IMAP-сервер»). Внимание: Outlook.com/Hotmail больше не поддерживает вход по паролю.',
+        'Anderer Anbieter (IMAP)':
+            'Другой провайдер (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Gmail через Google API (свой credentials.json, для опытных)',
+        '&Datei':
+            '&Файл',
+        'Beenden':
+            'Выход',
+        '&Einstellungen':
+            '&Настройки',
+        'Einstellungen …':
+            'Настройки …',
+        '&Lizenz':
+            '&Лицензия',
+        'Lizenz anzeigen / eingeben …':
+            'Показать / ввести лицензию …',
+        'Lizenz kaufen …':
+            'Купить лицензию …',
+        'Bedienungsanleitung':
+            'Руководство пользователя',
+        'Support kontaktieren …':
+            'Связаться с поддержкой …',
+        'Datenordner öffnen':
+            'Открыть папку данных',
+        'Über {app}':
+            'О программе {app}',
+        'Version {v}':
+            'Версия {v}',
+        'Support:':
+            'Поддержка:',
+        'Einstellungen':
+            'Настройки',
+        'Sprache:':
+            'Язык:',
+        'Design:':
+            'Тема:',
+        'Hell':
+            'Светлая',
+        'Dunkel':
+            'Тёмная',
+        'Wie Windows':
+            'Как в Windows',
+        'Mit Windows starten':
+            'Запускать вместе с Windows',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'При запуске Windows запускать только в области уведомлений (рядом с часами)',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'При закрытии продолжать работу в области уведомлений',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Показывать уведомление о новых вложениях',
+        'Schriftgröße:':
+            'Размер шрифта:',
+        'Normal':
+            'Обычный',
+        'Groß':
+            'Крупный',
+        'Sehr groß':
+            'Очень крупный',
+        'Allgemein':
+            'Общие',
+        'Darstellung':
+            'Внешний вид',
+        'Speichern':
+            'Сохранить',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'Язык изменится после перезапуска программы. Перезапустить сейчас?',
+        'Autostart konnte nicht geändert werden:':
+            'Не удалось изменить автозапуск:',
+        'Öffnen':
+            'Открыть',
+        '{n} neue Anhänge':
+            'Новых вложений: {n}',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            '{app} продолжает работать в области уведомлений. Выход — правой кнопкой по значку.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Новых вложений с последней проверки: {n}',
+    },
+    'tr': {
+        'Kein E-Mail-Konto eingerichtet.':
+            'E-posta hesabı ayarlanmadı.',
+        'Server {server} nicht erreichbar ({fehler}).':
+            '{server} sunucusuna ulaşılamıyor ({fehler}).',
+        'Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.':
+            'Giriş reddedildi. E-posta adresini ve şifreyi kontrol edin. Gmail, Yahoo, iCloud ve iki adımlı doğrulamalı hesaplar için uygulama şifresi gerekir.',
+        'Ordner „{ordner}“ nicht gefunden.':
+            '“{ordner}” klasörü bulunamadı.',
+        'E-Mail nicht mehr auf dem Server gefunden.':
+            'E-posta artık sunucuda bulunamadı.',
+        'Bild konnte nicht gelesen werden: {datei}':
+            'Resim okunamadı: {datei}',
+        'Drucker konnte nicht gestartet werden.':
+            'Yazıcı başlatılamadı.',
+        'Lizenziert für: {name}':
+            'Lisans sahibi: {name}',
+        'Testversion: noch 1 Tag':
+            'Deneme sürümü: 1 gün kaldı',
+        'Testversion: noch {n} Tage':
+            'Deneme sürümü: {n} gün kaldı',
+        'Testphase abgelaufen':
+            'Deneme süresi doldu',
+        'Lizenz':
+            'Lisans',
+        'Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau funktionieren weiterhin.':
+            '{app} programını {n} gün boyunca ücretsiz ve sınırsız deneyebilirsiniz. Ardından yazdırmak için lisans anahtarı gerekir. Liste ve önizleme çalışmaya devam eder.',
+        'Lizenz kaufen:':
+            'Lisans satın al:',
+        'Fragen:':
+            'Sorular:',
+        'Lizenzschlüssel hier einfügen:':
+            'Lisans anahtarınızı buraya yapıştırın:',
+        'Aktivieren':
+            'Etkinleştir',
+        'Schließen':
+            'Kapat',
+        'Vielen Dank! {app} ist jetzt lizenziert für:':
+            'Teşekkürler! {app} artık şu kişiye lisanslı:',
+        'E-Mail-Konto einrichten':
+            'E-posta hesabını ayarla',
+        'name@beispiel.de':
+            'ad@ornek.com',
+        'App-Passwort bzw. Passwort':
+            'Uygulama şifresi veya şifre',
+        '(gespeichert)':
+            '(kaydedildi)',
+        'Ordner, der durchsucht wird. Standard: INBOX (Posteingang)':
+            'Aranacak klasör. Varsayılan: INBOX (gelen kutusu)',
+        'credentials.json auswählen …':
+            'credentials.json seç …',
+        'Anbieter:':
+            'Sağlayıcı:',
+        'E-Mail-Adresse:':
+            'E-posta adresi:',
+        'Passwort:':
+            'Şifre:',
+        'IMAP-Server:':
+            'IMAP sunucusu:',
+        'Port (SSL):':
+            'Port (SSL):',
+        'Ordner:':
+            'Klasör:',
+        'Das Programm liest nur. Es löscht, verschiebt oder markiert keine E-Mails. Das Passwort wird verschlüsselt nur auf diesem PC gespeichert.':
+            'Program yalnızca okur. E-postaları silmez, taşımaz veya işaretlemez. Şifre yalnızca bu bilgisayarda şifrelenmiş olarak saklanır.',
+        'Verbindung prüfen und speichern':
+            'Bağlantıyı test et ve kaydet',
+        'Abbrechen':
+            'İptal',
+        'Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter Gmail-API und einer OAuth-Client-Datei (Desktop-App). Mit IMAP und App-Passwort (Eintrag „Gmail / Google Workspace“) geht es einfacher.':
+            "İleri düzey kullanıcılar için: Gmail API'si etkin kendi Google Cloud projeniz ve bir OAuth istemci dosyanız (masaüstü uygulaması) olmalı. IMAP ve uygulama şifresiyle (“Gmail / Google Workspace”) daha kolaydır.",
+        'credentials.json ist vorhanden.':
+            'credentials.json mevcut.',
+        'JSON-Dateien (*.json)':
+            'JSON dosyaları (*.json)',
+        'Das ist keine OAuth-Client-Datei vom Typ „Desktop-App“.':
+            'Bu, “Masaüstü uygulaması” türünde bir OAuth istemci dosyası değil.',
+        'Bitte zuerst die credentials.json auswählen.':
+            'Önce credentials.json dosyasını seçin.',
+        'Bitte E-Mail-Adresse, Passwort und Server ausfüllen.':
+            'E-posta adresi, şifre ve sunucuyu doldurun.',
+        'Nicht angemeldet':
+            'Giriş yapılmadı',
+        'Anmelden':
+            'Giriş yap',
+        'Abmelden':
+            'Çıkış yap',
+        'E-Mail-Konto einrichten …':
+            'E-posta hesabını ayarla …',
+        'Lizenz …':
+            'Lisans …',
+        'Konto:':
+            'Hesap:',
+        'Suche':
+            'Arama',
+        ' Tage':
+            ' gün',
+        'Zeitraum: letzte':
+            'Dönem: son',
+        'Gedruckte ausblenden':
+            'Yazdırılanları gizle',
+        'Eingebettete Bilder/Logos ausblenden':
+            'Gömülü resimleri/logoları gizle',
+        'Kopffeld mitdrucken':
+            'Başlığı da yazdır',
+        'Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken (z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.':
+            'Eki olmayan ve metninde resim bulunan e-postalarda: gönderen, alıcı, tarih, konu ve içerikle tüm e-postayı tek belge olarak yazdır. Kapalı: yalnızca resimleri yazdır.',
+        'Filtern nach Absender, Betreff, Datei …':
+            'Gönderen, konu, dosyaya göre filtrele …',
+        'E-Mails jetzt abrufen':
+            'E-postaları şimdi al',
+        'Automatisch abrufen alle':
+            'Otomatik olarak her',
+        'Sek.':
+            'sn',
+        'Öffnen / Vorschau':
+            'Aç / önizleme',
+        'Drucken':
+            'Yazdır',
+        'Speichern unter …':
+            'Farklı kaydet …',
+        'Als gedruckt markieren':
+            'Yazdırıldı olarak işaretle',
+        'Als nicht gedruckt markieren':
+            'Yazdırılmadı olarak işaretle',
+        'Aus Liste entfernen':
+            'Listeden kaldır',
+        'Alle auswählen':
+            'Tümünü seç',
+        'Markierte löschen':
+            'İşaretlileri sil',
+        'Entfernt die angehakten Einträge aus der Liste (im Postfach wird nichts gelöscht)':
+            'İşaretli kayıtları listeden kaldırır (posta kutusunda hiçbir şey silinmez)',
+        'Schwarzweiß':
+            'Siyah beyaz',
+        'Farbe':
+            'Renkli',
+        'Druckdialog anzeigen':
+            'Yazdırma penceresini göster',
+        'Angehakte drucken':
+            'İşaretlileri yazdır',
+        'Drucker:':
+            'Yazıcı:',
+        'Kopien:':
+            'Kopya:',
+        'Druck:':
+            'Mod:',
+        'Lizenz eingeben / kaufen …':
+            'Lisans gir / satın al …',
+        'Die Testphase ist abgelaufen.':
+            'Deneme süresi doldu.',
+        'Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben.':
+            'Yazdırmak ve kaydetmek için lisans anahtarı girin.',
+        'Fehler:':
+            'Hata:',
+        '(kein Drucker gefunden)':
+            '(yazıcı bulunamadı)',
+        'Anmeldung wird wiederhergestellt …':
+            'Oturum geri yükleniyor …',
+        'Bitte anmelden.':
+            'Lütfen giriş yapın.',
+        'Verbinde mit {server} …':
+            '{server} sunucusuna bağlanılıyor …',
+        'Anmeldung fehlgeschlagen:':
+            'Giriş başarısız:',
+        'Willkommen! Bitte zuerst Ihr E-Mail-Konto einrichten.':
+            'Hoş geldiniz! Önce e-posta hesabınızı ayarlayın.',
+        'Es fehlt noch die Datei credentials.json.':
+            'credentials.json dosyası eksik.',
+        'Bitte unter „E-Mail-Konto einrichten …“ auswählen.':
+            '“E-posta hesabını ayarla …” altından seçin.',
+        'Browser wird geöffnet – bitte bei Google anmelden …':
+            'Tarayıcı açılıyor – Google ile giriş yapın …',
+        'angemeldet':
+            'giriş yapıldı',
+        'Angemeldet als {konto}':
+            'Giriş yapan: {konto}',
+        'Wirklich abmelden?':
+            'Gerçekten çıkış yapılsın mı?',
+        'Abgemeldet. Das gespeicherte Passwort wurde gelöscht.':
+            'Çıkış yapıldı. Kaydedilen şifre silindi.',
+        'Suche nach E-Mails mit Anhängen …':
+            'Ekli e-postalar aranıyor …',
+        '{n} neue E-Mails werden gelesen …':
+            '{n} yeni e-posta okunuyor …',
+        'E-Mails lesen …':
+            'E-postalar okunuyor …',
+        'Aktualisiert um {zeit} – {n} Anhänge in der Liste.':
+            '{zeit} itibarıyla güncellendi – listede {n} ek var.',
+        'Abrufen …':
+            'Alınıyor …',
+        'Automatischer Abruf fehlgeschlagen:':
+            'Otomatik alma başarısız:',
+        'Ganze E-Mail mit Kopffeld ({n} Bilder)':
+            'Başlıklı tüm e-posta ({n} resim)',
+        'Diese E-Mail hat {n} Anhang/Anhänge (PDF/JPEG/PNG)':
+            'Bu e-postada {n} ek var (PDF/JPEG/PNG)',
+        'Bild im Text':
+            'metindeki resim',
+        'Bild aus dem E-Mail-Text, als Anhang übernommen':
+            'E-posta metnindeki resim, ek olarak alındı',
+        '{n} Anhänge, davon {neu} noch nicht gedruckt':
+            '{n} ek, {neu} tanesi henüz yazdırılmadı',
+        'Bitte zuerst anmelden.':
+            'Önce giriş yapın.',
+        'Lade E-Mail':
+            'E-posta yükleniyor',
+        'Lade Anhang':
+            'Ek yükleniyor',
+        'Zielordner wählen':
+            'Hedef klasörü seçin',
+        '{n} Datei(en) gespeichert in {ordner}':
+            '{n} dosya {ordner} konumuna kaydedildi',
+        'Bitte zuerst Anhänge anhaken (oder Zeilen markieren).':
+            'Önce ekleri işaretleyin (veya satırları seçin).',
+        '{n} Anhang/Anhänge drucken':
+            '{n} eki yazdır',
+        'Drucken abgebrochen.':
+            'Yazdırma iptal edildi.',
+        'Drucke {datei} …':
+            '{datei} yazdırılıyor …',
+        '{n} Anhang/Anhänge an „{drucker}“ gesendet.':
+            '{n} ek “{drucker}” yazıcısına gönderildi.',
+        'Einige Dateien konnten nicht gedruckt werden:':
+            'Bazı dosyalar yazdırılamadı:',
+        'Bitte zuerst Einträge anhaken oder markieren.':
+            'Önce kayıtları işaretleyin veya seçin.',
+        '{n} Eintrag/Einträge aus der Liste löschen?':
+            '{n} kayıt listeden kaldırılsın mı?',
+        'Die E-Mails im Postfach bleiben unverändert.':
+            'Posta kutusundaki e-postalar değişmez.',
+        '{n} Eintrag/Einträge gelöscht.':
+            '{n} kayıt kaldırıldı.',
+        'Datum':
+            'Tarih',
+        'Absender':
+            'Gönderen',
+        'Betreff':
+            'Konu',
+        'Datei':
+            'Dosya',
+        'Anhänge':
+            'Ekler',
+        'Typ':
+            'Tür',
+        'Größe':
+            'Boyut',
+        'Gedruckt':
+            'Yazdırıldı',
+        'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.':
+            'Gmail için uygulama şifresi gerekir (normal şifreniz değil): Google Hesabı → Güvenlik → 2 Adımlı Doğrulamayı açın → Uygulama şifreleri. 16 karakterli şifreyi buraya girin.',
+        'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            "GMX'te önce web postasında IMAP erişimine izin verin (Ayarlar → POP3/IMAP). İki adımlı doğrulamada uygulama şifresi kullanın.",
+        'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.':
+            "WEB.DE'de önce web postasında IMAP erişimine izin verin (Ayarlar → POP3/IMAP). İki adımlı doğrulamada uygulama şifresi kullanın.",
+        'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.':
+            "T-Online'da E-Mail-Center'da ayrı bir “e-posta programları için şifre” oluşturup buraya girin.",
+        'Ihr normales Passwort des E-Mail-Postfachs.':
+            'Posta kutunuzun normal şifresi.',
+        'Bei Yahoo in den Kontoeinstellungen ein App-Passwort erzeugen und hier eintragen.':
+            "Yahoo'da hesap ayarlarından bir uygulama şifresi oluşturup buraya girin.",
+        'Bei iCloud unter appleid.apple.com ein app-spezifisches Passwort erzeugen.':
+            'iCloud için appleid.apple.com adresinde uygulamaya özel şifre oluşturun.',
+        'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). Hinweis: Outlook.com/Hotmail erlaubt keine Anmeldung per Passwort mehr.':
+            'Sunucu ve portu e-posta sağlayıcınızın yardım sayfasında bulabilirsiniz (“IMAP sunucusu”). Not: Outlook.com/Hotmail artık şifreyle girişe izin vermiyor.',
+        'Anderer Anbieter (IMAP)':
+            'Diğer sağlayıcı (IMAP)',
+        'Gmail über Google-API (eigene credentials.json, für Fortgeschrittene)':
+            'Google API ile Gmail (kendi credentials.json, ileri düzey)',
+        '&Datei':
+            '&Dosya',
+        'Beenden':
+            'Çıkış',
+        '&Einstellungen':
+            '&Ayarlar',
+        'Einstellungen …':
+            'Ayarlar …',
+        '&Lizenz':
+            '&Lisans',
+        'Lizenz anzeigen / eingeben …':
+            'Lisansı göster / gir …',
+        'Lizenz kaufen …':
+            'Lisans satın al …',
+        'Bedienungsanleitung':
+            'Kullanım kılavuzu',
+        'Support kontaktieren …':
+            'Destekle iletişime geç …',
+        'Datenordner öffnen':
+            'Veri klasörünü aç',
+        'Über {app}':
+            '{app} hakkında',
+        'Version {v}':
+            'Sürüm {v}',
+        'Support:':
+            'Destek:',
+        'Einstellungen':
+            'Ayarlar',
+        'Sprache:':
+            'Dil:',
+        'Design:':
+            'Tema:',
+        'Hell':
+            'Açık',
+        'Dunkel':
+            'Koyu',
+        'Wie Windows':
+            'Windows gibi',
+        'Mit Windows starten':
+            'Windows ile başlat',
+        'Beim Windows-Start nur im Infobereich (neben der Uhr) starten':
+            'Windows açılırken yalnızca bildirim alanında (saatin yanında) başlat',
+        'Beim Schließen im Infobereich weiterlaufen':
+            'Kapatınca bildirim alanında çalışmaya devam et',
+        'Hinweis anzeigen, wenn neue Anhänge eingehen':
+            'Yeni ek geldiğinde bildirim göster',
+        'Schriftgröße:':
+            'Yazı boyutu:',
+        'Normal':
+            'Normal',
+        'Groß':
+            'Büyük',
+        'Sehr groß':
+            'Çok büyük',
+        'Allgemein':
+            'Genel',
+        'Darstellung':
+            'Görünüm',
+        'Speichern':
+            'Kaydet',
+        'Die Sprache wird nach einem Neustart des Programms übernommen. Jetzt neu starten?':
+            'Dil, program yeniden başlatıldıktan sonra uygulanır. Şimdi yeniden başlatılsın mı?',
+        'Autostart konnte nicht geändert werden:':
+            'Otomatik başlatma değiştirilemedi:',
+        'Öffnen':
+            'Aç',
+        '{n} neue Anhänge':
+            '{n} yeni ek',
+        '{app} läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol.':
+            '{app} bildirim alanında çalışmaya devam ediyor. Simgeye sağ tıklayarak çıkın.',
+        'Neu: {n} Anhänge seit dem letzten Abruf':
+            'Yeni: son kontrolden beri {n} ek',
+    },
+}
+
+MANUAL = {
+    'de': [
+        ('1. Erster Start: E-Mail-Konto einrichten', [
+            'Beim ersten Start öffnet sich „E-Mail-Konto einrichten“ (später: Menü Datei).',
+            'Anbieter wählen, E-Mail-Adresse und Passwort eintragen, auf „Verbindung prüfen und speichern“ klicken.',
+            'Gmail: Sie brauchen ein App-Passwort. Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter → 16-stelliges Passwort kopieren.',
+            'GMX und WEB.DE: vorher im Webmail unter Einstellungen → POP3/IMAP den IMAP-Zugriff erlauben.',
+        ]),
+        ('2. Anhänge abrufen', [
+            'Das Programm sucht E-Mails mit PDF-, JPEG- und PNG-Anhängen und zeigt sie in der Liste.',
+            '„Automatisch abrufen alle … Sek.“ hält die Liste aktuell. „E-Mails jetzt abrufen“ sucht sofort.',
+            'Oben stellen Sie Zeitraum und Dateitypen ein. Das Suchfeld filtert nach Absender, Betreff oder Dateiname.',
+        ]),
+        ('3. Drucken', [
+            'Anhänge anhaken (oder „Alle auswählen“), Drucker, Kopien und Schwarzweiß/Farbe wählen, dann „Angehakte drucken“.',
+            'Gedruckte Einträge werden grau und bekommen in der Spalte „Gedruckt“ Datum und Uhrzeit.',
+            '„Druckdialog anzeigen“ öffnet vor dem Druck das Windows-Druckfenster, z. B. für Papierfach oder Duplex.',
+        ]),
+        ('4. Weitere Funktionen', [
+            'Doppelklick öffnet die Datei in der Vorschau.',
+            'Rechtsklick: Speichern unter, als gedruckt markieren, aus Liste entfernen.',
+            'Entf-Taste oder „Markierte löschen“ entfernt Einträge nur aus der Liste, nicht aus dem Postfach.',
+            '„Kopffeld mitdrucken“: E-Mails, deren Bilder im Text stehen, werden als ganzes Dokument mit Absender, Datum und Betreff gedruckt.',
+        ]),
+        ('5. Einstellungen', [
+            'Menü Einstellungen: Sprache, helles oder dunkles Design, Schriftgröße.',
+            '„Mit Windows starten“ startet das Programm automatisch, auf Wunsch unsichtbar im Infobereich neben der Uhr.',
+            'Mit „Hinweis bei neuen Anhängen“ meldet sich das Programm, sobald neue Anhänge eingehen.',
+        ]),
+        ('6. Lizenz', [
+            'Sie können das Programm 3 Tage kostenlos testen.',
+            'Danach Menü Lizenz → Lizenzschlüssel einfügen → Aktivieren. Ihr Name steht dann oben rechts.',
+        ]),
+        ('7. Datenschutz', [
+            'Das Programm liest Ihr Postfach nur. Es löscht, verschiebt oder markiert nichts.',
+            'Das Passwort wird verschlüsselt nur auf Ihrem PC gespeichert. Es werden keine Daten an den Hersteller gesendet.',
+        ]),
+        ('8. Probleme lösen', [
+            '„Anmeldung abgelehnt“: App-Passwort verwenden bzw. IMAP beim Anbieter freischalten.',
+            'Kein Drucker in der Liste: Drucker zuerst in Windows einrichten und Programm neu starten.',
+            'Weitere Hilfe: Menü ? → Support kontaktieren.',
+        ]),
+    ],
+    'en': [
+        ('1. First start: set up your email account', [
+            'On first start, “Set up email account” opens (later: File menu).',
+            'Choose your provider, enter email address and password, click “Test connection and save”.',
+            'Gmail: you need an app password. Google Account → Security → turn on 2-Step Verification → App passwords → copy the 16-character password.',
+            'GMX and WEB.DE: first allow IMAP access in webmail under Settings → POP3/IMAP.',
+        ]),
+        ('2. Fetching attachments', [
+            'The program finds emails with PDF, JPEG and PNG attachments and lists them.',
+            '“Check automatically every … sec.” keeps the list up to date. “Check emails now” searches immediately.',
+            'At the top you set the period and file types. The search field filters by sender, subject or file name.',
+        ]),
+        ('3. Printing', [
+            'Check attachments (or “Select all”), choose printer, copies and black & white/color, then click “Print checked”.',
+            'Printed entries turn gray and show date and time in the “Printed” column.',
+            '“Show print dialog” opens the Windows print window first, e.g. for paper tray or duplex.',
+        ]),
+        ('4. More features', [
+            'Double-click opens the file in a preview.',
+            'Right-click: save as, mark as printed, remove from list.',
+            'The Delete key or “Delete checked” only removes entries from the list, not from your mailbox.',
+            '“Print email header”: emails whose images are in the text are printed as one document with sender, date and subject.',
+        ]),
+        ('5. Settings', [
+            'Settings menu: language, light or dark theme, font size.',
+            '“Start with Windows” starts the program automatically, optionally hidden in the notification area next to the clock.',
+            'With “Show a notification” the program tells you when new attachments arrive.',
+        ]),
+        ('6. License', [
+            'You can try the program free for 3 days.',
+            'After that: License menu → paste license key → Activate. Your name then appears at the top right.',
+        ]),
+        ('7. Privacy', [
+            'The program only reads your mailbox. It never deletes, moves or flags anything.',
+            'The password is stored encrypted on your PC only. No data is sent to the vendor.',
+        ]),
+        ('8. Troubleshooting', [
+            '“Login rejected”: use an app password or enable IMAP with your provider.',
+            'No printer listed: set up the printer in Windows first and restart the program.',
+            'More help: ? menu → Contact support.',
+        ]),
+    ],
+    'fr': [
+        ('1. Premier démarrage : configurer le compte e-mail', [
+            "Au premier démarrage, « Configurer le compte e-mail » s'ouvre (ensuite : menu Fichier).",
+            "Choisissez le fournisseur, saisissez l'adresse et le mot de passe, puis cliquez sur « Tester la connexion et enregistrer ».",
+            "Gmail : il faut un mot de passe d'application. Compte Google → Sécurité → activer la validation en deux étapes → Mots de passe des applications.",
+            "GMX et WEB.DE : autorisez d'abord l'accès IMAP dans le webmail (Paramètres → POP3/IMAP).",
+        ]),
+        ('2. Relever les pièces jointes', [
+            'Le programme trouve les e-mails avec pièces jointes PDF, JPEG et PNG et les affiche dans la liste.',
+            '« Relever automatiquement » garde la liste à jour. « Relever les e-mails » cherche immédiatement.',
+            'En haut, réglez la période et les types de fichiers. Le champ de recherche filtre par expéditeur, objet ou nom de fichier.',
+        ]),
+        ('3. Imprimer', [
+            'Cochez les pièces jointes (ou « Tout sélectionner »), choisissez imprimante, copies et noir et blanc/couleur, puis « Imprimer la sélection ».',
+            "Les entrées imprimées deviennent grises et la colonne « Imprimé » indique la date et l'heure.",
+            "« Afficher la boîte d'impression » ouvre d'abord la fenêtre d'impression de Windows.",
+        ]),
+        ('4. Autres fonctions', [
+            "Un double-clic ouvre l'aperçu du fichier.",
+            'Clic droit : enregistrer sous, marquer comme imprimé, retirer de la liste.',
+            'La touche Suppr ou « Supprimer la sélection » retire les entrées de la liste seulement, pas de la boîte mail.',
+            "« Imprimer l'en-tête » : les e-mails avec images dans le texte sont imprimés en un document avec expéditeur, date et objet.",
+        ]),
+        ('5. Paramètres', [
+            'Menu Paramètres : langue, thème clair ou sombre, taille de police.',
+            '« Démarrer avec Windows » lance le programme automatiquement, au besoin caché dans la zone de notification.',
+            'Avec la notification activée, le programme vous signale les nouvelles pièces jointes.',
+        ]),
+        ('6. Licence', [
+            'Vous pouvez essayer le programme gratuitement pendant 3 jours.',
+            "Ensuite : menu Licence → coller la clé → Activer. Votre nom s'affiche alors en haut à droite.",
+        ]),
+        ('7. Confidentialité', [
+            'Le programme lit uniquement votre boîte mail. Il ne supprime, ne déplace et ne marque rien.',
+            "Le mot de passe est chiffré et stocké uniquement sur votre PC. Aucune donnée n'est envoyée à l'éditeur.",
+        ]),
+        ('8. Dépannage', [
+            "« Connexion refusée » : utilisez un mot de passe d'application ou activez IMAP chez votre fournisseur.",
+            "Aucune imprimante : installez d'abord l'imprimante dans Windows et redémarrez le programme.",
+            "Plus d'aide : menu ? → Contacter le support.",
+        ]),
+    ],
+    'es': [
+        ('1. Primer inicio: configurar la cuenta de correo', [
+            'Al primer inicio se abre «Configurar cuenta de correo» (después: menú Archivo).',
+            'Elija el proveedor, introduzca correo y contraseña y pulse «Probar conexión y guardar».',
+            'Gmail: necesita una contraseña de aplicación. Cuenta de Google → Seguridad → activar verificación en dos pasos → Contraseñas de aplicaciones.',
+            'GMX y WEB.DE: primero permita el acceso IMAP en el webmail (Ajustes → POP3/IMAP).',
+        ]),
+        ('2. Obtener adjuntos', [
+            'El programa busca correos con adjuntos PDF, JPEG y PNG y los muestra en la lista.',
+            '«Comprobar automáticamente» mantiene la lista al día. «Comprobar correo ahora» busca al instante.',
+            'Arriba se ajustan el periodo y los tipos de archivo. El campo de búsqueda filtra por remitente, asunto o nombre de archivo.',
+        ]),
+        ('3. Imprimir', [
+            'Marque los adjuntos (o «Seleccionar todo»), elija impresora, copias y blanco y negro/color, y pulse «Imprimir marcados».',
+            'Las entradas impresas se ven en gris y la columna «Impreso» muestra fecha y hora.',
+            '«Mostrar diálogo de impresión» abre antes la ventana de impresión de Windows.',
+        ]),
+        ('4. Más funciones', [
+            'Doble clic abre la vista previa del archivo.',
+            'Clic derecho: guardar como, marcar como impreso, quitar de la lista.',
+            'La tecla Supr o «Eliminar marcados» solo quita entradas de la lista, no del buzón.',
+            '«Imprimir encabezado»: los correos con imágenes en el texto se imprimen como un documento con remitente, fecha y asunto.',
+        ]),
+        ('5. Ajustes', [
+            'Menú Ajustes: idioma, tema claro u oscuro, tamaño de letra.',
+            '«Iniciar con Windows» abre el programa automáticamente, si quiere oculto en el área de notificación.',
+            'Con el aviso activado, el programa le informa de los adjuntos nuevos.',
+        ]),
+        ('6. Licencia', [
+            'Puede probar el programa gratis durante 3 días.',
+            'Después: menú Licencia → pegar la clave → Activar. Su nombre aparecerá arriba a la derecha.',
+        ]),
+        ('7. Privacidad', [
+            'El programa solo lee su buzón. No borra, mueve ni marca nada.',
+            'La contraseña se guarda cifrada solo en su PC. No se envía ningún dato al fabricante.',
+        ]),
+        ('8. Solución de problemas', [
+            '«Inicio de sesión rechazado»: use una contraseña de aplicación o active IMAP en su proveedor.',
+            'No aparece ninguna impresora: configúrela primero en Windows y reinicie el programa.',
+            'Más ayuda: menú ? → Contactar con soporte.',
+        ]),
+    ],
+    'it': [
+        ("1. Primo avvio: configurare l'account e-mail", [
+            'Al primo avvio si apre «Configura account e-mail» (in seguito: menu File).',
+            'Scegli il provider, inserisci indirizzo e password e fai clic su «Verifica connessione e salva».',
+            'Gmail: serve una password per le app. Account Google → Sicurezza → attiva la verifica in due passaggi → Password per le app.',
+            "GMX e WEB.DE: consenti prima l'accesso IMAP nella webmail (Impostazioni → POP3/IMAP).",
+        ]),
+        ('2. Recuperare gli allegati', [
+            "Il programma trova le e-mail con allegati PDF, JPEG e PNG e le mostra nell'elenco.",
+            "«Controlla automaticamente» mantiene l'elenco aggiornato. «Controlla e-mail ora» cerca subito.",
+            'In alto imposti periodo e tipi di file. Il campo di ricerca filtra per mittente, oggetto o nome file.',
+        ]),
+        ('3. Stampare', [
+            'Seleziona gli allegati (o «Seleziona tutto»), scegli stampante, copie e bianco e nero/colore, poi «Stampa selezionati».',
+            'Le voci stampate diventano grigie e la colonna «Stampato» mostra data e ora.',
+            '«Mostra finestra di stampa» apre prima la finestra di stampa di Windows.',
+        ]),
+        ('4. Altre funzioni', [
+            "Il doppio clic apre l'anteprima del file.",
+            "Clic destro: salva con nome, segna come stampato, rimuovi dall'elenco.",
+            "Il tasto Canc o «Elimina selezionati» rimuove le voci solo dall'elenco, non dalla casella.",
+            '«Stampa intestazione»: le e-mail con immagini nel testo vengono stampate come un unico documento con mittente, data e oggetto.',
+        ]),
+        ('5. Impostazioni', [
+            'Menu Impostazioni: lingua, tema chiaro o scuro, dimensione del carattere.',
+            "«Avvia con Windows» avvia il programma automaticamente, anche nascosto nell'area di notifica.",
+            "Con l'avviso attivo, il programma segnala i nuovi allegati.",
+        ]),
+        ('6. Licenza', [
+            'Puoi provare il programma gratis per 3 giorni.',
+            'Poi: menu Licenza → incolla la chiave → Attiva. Il tuo nome apparirà in alto a destra.',
+        ]),
+        ('7. Privacy', [
+            'Il programma legge soltanto la tua casella. Non elimina, sposta o contrassegna nulla.',
+            'La password è salvata cifrata solo sul tuo PC. Nessun dato viene inviato al produttore.',
+        ]),
+        ('8. Risoluzione problemi', [
+            '«Accesso rifiutato»: usa una password per le app o attiva IMAP presso il provider.',
+            'Nessuna stampante: configurala prima in Windows e riavvia il programma.',
+            'Altro aiuto: menu ? → Contatta il supporto.',
+        ]),
+    ],
+    'pt': [
+        ('1. Primeiro arranque: configurar a conta de e-mail', [
+            'No primeiro arranque abre-se «Configurar conta de e-mail» (depois: menu Ficheiro).',
+            'Escolha o fornecedor, introduza endereço e palavra-passe e clique em «Testar ligação e guardar».',
+            'Gmail: precisa de uma palavra-passe de aplicação. Conta Google → Segurança → ativar verificação em dois passos → Palavras-passe de aplicações.',
+            'GMX e WEB.DE: permita primeiro o acesso IMAP no webmail (Definições → POP3/IMAP).',
+        ]),
+        ('2. Obter anexos', [
+            'O programa encontra e-mails com anexos PDF, JPEG e PNG e mostra-os na lista.',
+            '«Verificar automaticamente» mantém a lista atualizada. «Verificar e-mails agora» procura de imediato.',
+            'No topo define o período e os tipos de ficheiro. O campo de pesquisa filtra por remetente, assunto ou nome do ficheiro.',
+        ]),
+        ('3. Imprimir', [
+            'Assinale os anexos (ou «Selecionar tudo»), escolha impressora, cópias e preto e branco/cores e clique em «Imprimir assinalados».',
+            'As entradas impressas ficam a cinzento e a coluna «Impresso» mostra data e hora.',
+            '«Mostrar caixa de impressão» abre antes a janela de impressão do Windows.',
+        ]),
+        ('4. Mais funções', [
+            'Duplo clique abre a pré-visualização do ficheiro.',
+            'Clique direito: guardar como, marcar como impresso, remover da lista.',
+            'A tecla Delete ou «Eliminar assinalados» remove entradas só da lista, não da caixa de correio.',
+            '«Imprimir cabeçalho»: e-mails com imagens no texto são impressos num documento com remetente, data e assunto.',
+        ]),
+        ('5. Definições', [
+            'Menu Definições: idioma, tema claro ou escuro, tamanho da letra.',
+            '«Iniciar com o Windows» abre o programa automaticamente, se quiser oculto na área de notificação.',
+            'Com o aviso ativo, o programa informa quando chegam novos anexos.',
+        ]),
+        ('6. Licença', [
+            'Pode experimentar o programa gratuitamente durante 3 dias.',
+            'Depois: menu Licença → colar a chave → Ativar. O seu nome aparece no canto superior direito.',
+        ]),
+        ('7. Privacidade', [
+            'O programa apenas lê a sua caixa de correio. Não apaga, move nem marca nada.',
+            'A palavra-passe é guardada encriptada apenas no seu PC. Nenhum dado é enviado ao fabricante.',
+        ]),
+        ('8. Resolução de problemas', [
+            '«Acesso recusado»: use uma palavra-passe de aplicação ou ative o IMAP no seu fornecedor.',
+            'Nenhuma impressora: configure-a primeiro no Windows e reinicie o programa.',
+            'Mais ajuda: menu ? → Contactar suporte.',
+        ]),
+    ],
+    'nl': [
+        ('1. Eerste start: e-mailaccount instellen', [
+            'Bij de eerste start opent ‘E-mailaccount instellen’ (later: menu Bestand).',
+            'Kies de provider, voer e-mailadres en wachtwoord in en klik op ‘Verbinding testen en opslaan’.',
+            'Gmail: u hebt een app-wachtwoord nodig. Google-account → Beveiliging → verificatie in twee stappen inschakelen → App-wachtwoorden.',
+            'GMX en WEB.DE: sta eerst IMAP-toegang toe in de webmail (Instellingen → POP3/IMAP).',
+        ]),
+        ('2. Bijlagen ophalen', [
+            'Het programma zoekt e-mails met PDF-, JPEG- en PNG-bijlagen en toont ze in de lijst.',
+            '‘Automatisch ophalen’ houdt de lijst actueel. ‘Nu e-mails ophalen’ zoekt meteen.',
+            'Bovenaan stelt u periode en bestandstypen in. Het zoekveld filtert op afzender, onderwerp of bestandsnaam.',
+        ]),
+        ('3. Afdrukken', [
+            'Vink bijlagen aan (of ‘Alles selecteren’), kies printer, kopieën en zwart-wit/kleur en klik op ‘Aangevinkte afdrukken’.',
+            'Afgedrukte items worden grijs en de kolom ‘Afgedrukt’ toont datum en tijd.',
+            '‘Afdrukvenster tonen’ opent eerst het afdrukvenster van Windows.',
+        ]),
+        ('4. Meer functies', [
+            'Dubbelklik opent het bestand als voorbeeld.',
+            'Rechtsklik: opslaan als, markeren als afgedrukt, uit lijst verwijderen.',
+            'De Delete-toets of ‘Aangevinkte verwijderen’ verwijdert items alleen uit de lijst, niet uit de mailbox.',
+            '‘Kopregels mee afdrukken’: e-mails met afbeeldingen in de tekst worden als één document met afzender, datum en onderwerp afgedrukt.',
+        ]),
+        ('5. Instellingen', [
+            'Menu Instellingen: taal, licht of donker thema, lettergrootte.',
+            '‘Starten met Windows’ start het programma automatisch, desgewenst verborgen in het systeemvak.',
+            'Met de melding ingeschakeld laat het programma weten wanneer er nieuwe bijlagen zijn.',
+        ]),
+        ('6. Licentie', [
+            'U kunt het programma 3 dagen gratis uitproberen.',
+            'Daarna: menu Licentie → sleutel plakken → Activeren. Uw naam staat dan rechtsboven.',
+        ]),
+        ('7. Privacy', [
+            'Het programma leest uw mailbox alleen. Het verwijdert, verplaatst of markeert niets.',
+            'Het wachtwoord wordt versleuteld alleen op uw pc opgeslagen. Er worden geen gegevens naar de maker verzonden.',
+        ]),
+        ('8. Problemen oplossen', [
+            '‘Aanmelding geweigerd’: gebruik een app-wachtwoord of schakel IMAP in bij uw provider.',
+            'Geen printer zichtbaar: stel de printer eerst in Windows in en herstart het programma.',
+            'Meer hulp: menu ? → Contact met support.',
+        ]),
+    ],
+    'pl': [
+        ('1. Pierwsze uruchomienie: konfiguracja konta e-mail', [
+            'Przy pierwszym uruchomieniu otwiera się „Konfiguracja konta e-mail” (później: menu Plik).',
+            'Wybierz dostawcę, wpisz adres i hasło, kliknij „Sprawdź połączenie i zapisz”.',
+            'Gmail: potrzebne jest hasło aplikacji. Konto Google → Bezpieczeństwo → włącz weryfikację dwuetapową → Hasła aplikacji.',
+            'GMX i WEB.DE: najpierw zezwól na IMAP w poczcie WWW (Ustawienia → POP3/IMAP).',
+        ]),
+        ('2. Pobieranie załączników', [
+            'Program wyszukuje wiadomości z załącznikami PDF, JPEG i PNG i pokazuje je na liście.',
+            '„Sprawdzaj automatycznie” utrzymuje listę aktualną. „Sprawdź pocztę teraz” szuka od razu.',
+            'U góry ustawiasz okres i typy plików. Pole wyszukiwania filtruje wg nadawcy, tematu lub nazwy pliku.',
+        ]),
+        ('3. Drukowanie', [
+            'Zaznacz załączniki (lub „Zaznacz wszystko”), wybierz drukarkę, liczbę kopii i tryb, a następnie „Drukuj zaznaczone”.',
+            'Wydrukowane pozycje stają się szare, a kolumna „Wydrukowano” pokazuje datę i godzinę.',
+            '„Pokaż okno drukowania” najpierw otwiera okno drukowania Windows.',
+        ]),
+        ('4. Inne funkcje', [
+            'Dwuklik otwiera podgląd pliku.',
+            'Prawy przycisk: zapisz jako, oznacz jako wydrukowane, usuń z listy.',
+            'Klawisz Delete lub „Usuń zaznaczone” usuwa pozycje tylko z listy, nie ze skrzynki.',
+            '„Drukuj nagłówek”: wiadomości z obrazami w treści są drukowane jako jeden dokument z nadawcą, datą i tematem.',
+        ]),
+        ('5. Ustawienia', [
+            'Menu Ustawienia: język, jasny lub ciemny motyw, rozmiar czcionki.',
+            '„Uruchamiaj z Windows” uruchamia program automatycznie, opcjonalnie ukryty w obszarze powiadomień.',
+            'Przy włączonym powiadomieniu program informuje o nowych załącznikach.',
+        ]),
+        ('6. Licencja', [
+            'Możesz testować program za darmo przez 3 dni.',
+            'Potem: menu Licencja → wklej klucz → Aktywuj. Twoje imię i nazwisko pojawi się w prawym górnym rogu.',
+        ]),
+        ('7. Prywatność', [
+            'Program tylko odczytuje skrzynkę. Niczego nie usuwa, nie przenosi ani nie oznacza.',
+            'Hasło jest zapisane w postaci zaszyfrowanej tylko na Twoim komputerze. Żadne dane nie są wysyłane do producenta.',
+        ]),
+        ('8. Rozwiązywanie problemów', [
+            '„Logowanie odrzucone”: użyj hasła aplikacji lub włącz IMAP u dostawcy.',
+            'Brak drukarki: najpierw skonfiguruj ją w Windows i uruchom program ponownie.',
+            'Więcej pomocy: menu ? → Kontakt z pomocą.',
+        ]),
+    ],
+    'ru': [
+        ('1. Первый запуск: настройка почтового ящика', [
+            'При первом запуске открывается окно «Настройка почтового ящика» (позже: меню Файл).',
+            'Выберите провайдера, введите адрес и пароль и нажмите «Проверить подключение и сохранить».',
+            'Gmail: нужен пароль приложения. Аккаунт Google → Безопасность → включить двухэтапную аутентификацию → Пароли приложений.',
+            'GMX и WEB.DE: сначала разрешите IMAP в веб-почте (Настройки → POP3/IMAP).',
+        ]),
+        ('2. Получение вложений', [
+            'Программа находит письма с вложениями PDF, JPEG и PNG и показывает их в списке.',
+            '«Проверять автоматически» поддерживает список в актуальном состоянии. «Проверить почту» ищет сразу.',
+            'Вверху задаются период и типы файлов. Поле поиска фильтрует по отправителю, теме или имени файла.',
+        ]),
+        ('3. Печать', [
+            'Отметьте вложения (или «Выбрать все»), выберите принтер, число копий и режим, затем нажмите «Печать отмеченных».',
+            'Напечатанные записи становятся серыми, а в столбце «Напечатано» появляются дата и время.',
+            '«Показывать окно печати» сначала открывает окно печати Windows.',
+        ]),
+        ('4. Другие функции', [
+            'Двойной щелчок открывает предпросмотр файла.',
+            'Правая кнопка: сохранить как, отметить как напечатанное, убрать из списка.',
+            'Клавиша Delete или «Удалить отмеченные» убирает записи только из списка, не из почтового ящика.',
+            '«Печатать заголовок»: письма с изображениями в тексте печатаются одним документом с отправителем, датой и темой.',
+        ]),
+        ('5. Настройки', [
+            'Меню Настройки: язык, светлая или тёмная тема, размер шрифта.',
+            '«Запускать вместе с Windows» запускает программу автоматически, при желании скрыто в области уведомлений.',
+            'Если уведомления включены, программа сообщает о новых вложениях.',
+        ]),
+        ('6. Лицензия', [
+            'Программу можно бесплатно опробовать в течение 3 дней.',
+            'Затем: меню Лицензия → вставить ключ → Активировать. Ваше имя появится справа вверху.',
+        ]),
+        ('7. Конфиденциальность', [
+            'Программа только читает почтовый ящик. Она ничего не удаляет, не перемещает и не помечает.',
+            'Пароль хранится в зашифрованном виде только на вашем ПК. Никакие данные не передаются разработчику.',
+        ]),
+        ('8. Решение проблем', [
+            '«Вход отклонён»: используйте пароль приложения или включите IMAP у провайдера.',
+            'Нет принтера: сначала установите принтер в Windows и перезапустите программу.',
+            'Дополнительная помощь: меню ? → Связаться с поддержкой.',
+        ]),
+    ],
+    'tr': [
+        ('1. İlk başlatma: e-posta hesabını ayarlama', [
+            'İlk başlatmada “E-posta hesabını ayarla” penceresi açılır (sonra: Dosya menüsü).',
+            'Sağlayıcıyı seçin, e-posta adresini ve şifreyi girin, “Bağlantıyı test et ve kaydet”e tıklayın.',
+            'Gmail: uygulama şifresi gerekir. Google Hesabı → Güvenlik → 2 Adımlı Doğrulamayı açın → Uygulama şifreleri.',
+            'GMX ve WEB.DE: önce web postasında IMAP erişimine izin verin (Ayarlar → POP3/IMAP).',
+        ]),
+        ('2. Ekleri alma', [
+            'Program PDF, JPEG ve PNG ekli e-postaları bulur ve listede gösterir.',
+            '“Otomatik olarak her … sn” listeyi güncel tutar. “E-postaları şimdi al” hemen arar.',
+            'Üstte dönemi ve dosya türlerini ayarlarsınız. Arama alanı gönderen, konu veya dosya adına göre filtreler.',
+        ]),
+        ('3. Yazdırma', [
+            'Ekleri işaretleyin (veya “Tümünü seç”), yazıcı, kopya ve siyah beyaz/renkli seçin, ardından “İşaretlileri yazdır”a tıklayın.',
+            'Yazdırılan kayıtlar gri olur ve “Yazdırıldı” sütununda tarih ve saat görünür.',
+            '“Yazdırma penceresini göster” önce Windows yazdırma penceresini açar.',
+        ]),
+        ('4. Diğer özellikler', [
+            'Çift tıklama dosyanın önizlemesini açar.',
+            'Sağ tık: farklı kaydet, yazdırıldı olarak işaretle, listeden kaldır.',
+            'Delete tuşu veya “İşaretlileri sil” kayıtları yalnızca listeden kaldırır, posta kutusundan değil.',
+            '“Başlığı da yazdır”: metninde resim olan e-postalar gönderen, tarih ve konuyla tek belge olarak yazdırılır.',
+        ]),
+        ('5. Ayarlar', [
+            'Ayarlar menüsü: dil, açık veya koyu tema, yazı boyutu.',
+            '“Windows ile başlat” programı otomatik başlatır, isterseniz bildirim alanında gizli olarak.',
+            'Bildirim açıksa program yeni ekler geldiğinde haber verir.',
+        ]),
+        ('6. Lisans', [
+            'Programı 3 gün ücretsiz deneyebilirsiniz.',
+            'Sonra: Lisans menüsü → anahtarı yapıştırın → Etkinleştir. Adınız sağ üstte görünür.',
+        ]),
+        ('7. Gizlilik', [
+            'Program posta kutunuzu yalnızca okur. Hiçbir şeyi silmez, taşımaz veya işaretlemez.',
+            'Şifre yalnızca bilgisayarınızda şifrelenmiş olarak saklanır. Üreticiye hiçbir veri gönderilmez.',
+        ]),
+        ('8. Sorun giderme', [
+            "“Giriş reddedildi”: uygulama şifresi kullanın veya sağlayıcınızda IMAP'i etkinleştirin.",
+            "Yazıcı yok: önce yazıcıyı Windows'ta kurun ve programı yeniden başlatın.",
+            'Daha fazla yardım: ? menüsü → Destekle iletişime geç.',
+        ]),
+    ],
+}
