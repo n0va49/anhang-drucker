@@ -43,6 +43,8 @@ APP_NAME = "Anhang-Drucker"
 APP_VERSION = "2.1"
 TRIAL_DAYS = 3
 SHOP_URL = ""  # z. B. Link zur Verkaufsseite; leer = kein Kaufen-Knopf
+COPYRIGHT_HOLDER = "N0VA49"
+COPYRIGHT_YEAR = 2026
 try:
     from kontakt import SUPPORT_EMAIL  # wird beim Bauen aus der GitHub-Variable SUPPORT_EMAIL erzeugt
 except ImportError:
@@ -1070,6 +1072,71 @@ class HelpDialog(QDialog):
         lay.addWidget(bb)
 
 
+def legal_html(kind):
+    """kind: 'eula' oder 'privacy' – in der aktiven Sprache."""
+    import html as h
+    L = sprachen.legal()
+    vals = dict(app=APP_NAME, firma=COPYRIGHT_HOLDER, email=SUPPORT_EMAIL or "–",
+                tage=TRIAL_DAYS, jahr=COPYRIGHT_YEAR)
+    title = L["eula_title"] if kind == "eula" else L["privacy_title"]
+    parts = [f"<h2>{h.escape(title)}</h2>",
+             f"<p><i>{h.escape(APP_NAME)} – {h.escape(L['stand'].format(**vals))}</i></p>"]
+    for head, text in L[kind]:
+        parts.append(f"<h3>{h.escape(head)}</h3><p>{h.escape(text.format(**vals))}</p>")
+    parts.append(f"<hr><p>© {COPYRIGHT_YEAR} {h.escape(COPYRIGHT_HOLDER)}</p>")
+    return "".join(parts)
+
+
+class LegalDialog(QDialog):
+    def __init__(self, parent, kind):
+        super().__init__(parent)
+        L = sprachen.legal()
+        self.setWindowTitle(APP_NAME + " – " + (L["eula_title"] if kind == "eula" else L["privacy_title"]))
+        self.resize(720, 640)
+        lay = QVBoxLayout(self)
+        tb = QTextBrowser()
+        tb.setHtml(legal_html(kind))
+        lay.addWidget(tb)
+        bb = QDialogButtonBox()
+        bb.addButton(_("Schließen"), QDialogButtonBox.RejectRole)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+
+class AboutDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        import html as h
+        L = sprachen.legal()
+        self.setWindowTitle(_("Über {app}").format(app=APP_NAME))
+        self.setMinimumWidth(460)
+        lay = QVBoxLayout(self)
+        top = QHBoxLayout()
+        ic = QLabel()
+        ic.setPixmap(app_icon().pixmap(72, 72))
+        top.addWidget(ic, 0, Qt.AlignTop)
+        lic = getattr(parent, "lic", None)
+        txt = (f"<h2>{h.escape(APP_NAME)}</h2>"
+               f"<p>{h.escape(_('Version {v}').format(v=APP_VERSION))}<br>"
+               f"{h.escape(lic.label()) if lic else ''}</p>")
+        if SUPPORT_EMAIL:
+            txt += f"<p>{h.escape(_('Support:'))} {h.escape(SUPPORT_EMAIL)}</p>"
+        txt += (f"<h3>{h.escape(L['legal'])}</h3>"
+                f'<p><a href="eula">{h.escape(L["eula_title"])}</a> | '
+                f'<a href="privacy">{h.escape(L["privacy_title"])}</a></p>'
+                f"<p>© {COPYRIGHT_YEAR} {h.escape(COPYRIGHT_HOLDER)}</p>")
+        info = QLabel(txt)
+        info.setTextFormat(Qt.RichText)
+        info.setWordWrap(True)
+        info.linkActivated.connect(lambda kind: LegalDialog(self, kind).exec())
+        top.addWidget(info, 1)
+        lay.addLayout(top)
+        bb = QDialogButtonBox()
+        bb.addButton(_("Schließen"), QDialogButtonBox.RejectRole)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+
 def open_support_mail(win):
     """Öffnet das Standard-Mailprogramm mit vorausgefüllter Support-Anfrage."""
     import platform
@@ -1563,6 +1630,12 @@ class MainWindow(QMainWindow):
         a = m_help.addAction(_("Datenordner öffnen"))
         a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(data_dir())))
         m_help.addSeparator()
+        L = sprachen.legal()
+        a = m_help.addAction(L["eula_title"])
+        a.triggered.connect(lambda: LegalDialog(self, "eula").exec())
+        a = m_help.addAction(L["privacy_title"])
+        a.triggered.connect(lambda: LegalDialog(self, "privacy").exec())
+        m_help.addSeparator()
         a = m_help.addAction(_("Über {app}").format(app=APP_NAME))
         a.triggered.connect(self.on_about)
 
@@ -1612,12 +1685,7 @@ class MainWindow(QMainWindow):
             restart_program()
 
     def on_about(self):
-        import html as h
-        txt = (f"<h3>{h.escape(APP_NAME)}</h3><p>{h.escape(_('Version {v}').format(v=APP_VERSION))}</p>"
-               f"<p>{h.escape(self.lic.label())}</p>")
-        if SUPPORT_EMAIL:
-            txt += f"<p>{h.escape(_('Support:'))} {h.escape(SUPPORT_EMAIL)}</p>"
-        QMessageBox.about(self, _("Über {app}").format(app=APP_NAME), txt)
+        AboutDialog(self).exec()
 
     # ---------------- Lizenz ---------------------------------------
     def update_license_label(self):
