@@ -1,71 +1,77 @@
 # -*- coding: utf-8 -*-
 """
-Lizenzschlüssel (offline prüfbar).
+Lizenzschlüssel im üblichen Format XXXXX-XXXXX-XXXXX-XXXXX-XXXXX (25 Zeichen).
 
-Ein Schlüssel enthält den Namen des Kunden und das Ausstellungsdatum,
-signiert mit dem privaten Ed25519-Schlüssel des Herstellers. Das Programm
-enthält nur den öffentlichen Schlüssel: Es kann Schlüssel prüfen, aber
-keine neuen erzeugen.
+Aufbau (125 Bit): Prüfsumme (98 Bit, HMAC-SHA256 mit einem geheimen Schlüssel)
++ Version (3 Bit) + Seriennummer (24 Bit), Version und Seriennummer mit der
+Prüfsumme verwürfelt, damit aufeinanderfolgende Schlüssel nicht ähnlich aussehen. Die Prüfung läuft offline.
+Hinweis: Weil der geheime Schlüssel im Programm steckt, kann ein sehr
+erfahrener Angreifer ihn theoretisch herauslesen. Für ein Programm dieser
+Preisklasse ist das üblich und ausreichend.
 """
-import base64
-import datetime as _dt
+import hashlib
+import hmac
 
-# Öffentlicher Schlüssel (passend zu privater_schluessel.pem des Herstellers)
-PUBLIC_KEY_HEX = "3bc8ba477fa3d4795522dcd285889a8771f37c8505aeb20613f0cfccff8e5454"
-
-FORMAT_VERSION = 1
-EPOCH = _dt.date(2026, 1, 1)
-MAX_NAME_BYTES = 60
+_SECRET = bytes.fromhex("2ff4dce700a699645ec13083709a77a17038cd78891cc7a1805d06042d1dd535")
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # ohne I, O, 0, 1 (Verwechslungsgefahr)
+VERSION = 1
+LENGTH = 25
+MAC_BITS = 125 - 3 - 24
 
 
 class LizenzFehler(ValueError):
     pass
 
 
-def _b32(data):
-    s = base64.b32encode(data).decode("ascii").rstrip("=")
-    return "-".join(s[i:i + 5] for i in range(0, len(s), 5))
+def _mac(version, serial):
+    msg = b"AnhangDrucker|%d|%d" % (version, serial)
+    d = int.from_bytes(hmac.new(_SECRET, msg, hashlib.sha256).digest(), "big")
+    return d >> (256 - MAC_BITS)
 
 
-def _unb32(text):
-    s = "".join(c for c in text.upper() if c.isalnum())
-    s = s.replace("0", "O").replace("1", "I").replace("8", "B")  # häufige Tippfehler
-    s += "=" * (-len(s) % 8)
-    try:
-        return base64.b32decode(s)
-    except Exception:
-        raise LizenzFehler("Der Lizenzschlüssel ist unvollständig oder enthält ungültige Zeichen.")
+def _encode(n):
+    chars = []
+    for _i in range(LENGTH):
+        chars.append(ALPHABET[n & 31])
+        n >>= 5
+    s = "".join(reversed(chars))
+    return "-".join(s[i:i + 5] for i in range(0, LENGTH, 5))
 
 
-def _payload(name, issued):
-    raw = name.strip().encode("utf-8")
-    if not raw:
-        raise LizenzFehler("Name fehlt.")
-    if len(raw) > MAX_NAME_BYTES:
-        raise LizenzFehler(f"Name ist zu lang (höchstens {MAX_NAME_BYTES} Zeichen).")
-    days = (issued - EPOCH).days
-    return bytes([FORMAT_VERSION]) + days.to_bytes(2, "big") + raw
+def _decode(text):
+    s = "".join(c for c in (text or "").upper() if c.isalnum())
+    if len(s) != LENGTH or any(c not in ALPHABET for c in s):
+        raise LizenzFehler("Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).")
+    n = 0
+    for c in s:
+        n = (n << 5) | ALPHABET.index(c)
+    return n
 
 
-def erzeugen(private_key, name, issued=None):
-    """Nur für den Hersteller: private_key ist ein Ed25519PrivateKey."""
-    p = _payload(name, issued or _dt.date.today())
-    return _b32(p + private_key.sign(p))
+def _mask(mac):
+    return int.from_bytes(hashlib.sha256(mac.to_bytes(13, "big")).digest()[:4], "big") & ((1 << 27) - 1)
+
+
+def erzeugen(serial):
+    """Nur für den Hersteller: erzeugt den Schlüssel zur Seriennummer (1 … 16.777.215)."""
+    if not 0 < serial < (1 << 24):
+        raise LizenzFehler("Seriennummer außerhalb des gültigen Bereichs.")
+    mac = _mac(VERSION, serial)
+    low = ((VERSION << 24) | serial) ^ _mask(mac)
+    return _encode((mac << 27) | low)
 
 
 def pruefen(key_text):
-    """Gibt (name, ausstellungsdatum) zurück oder wirft LizenzFehler."""
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
-    data = _unb32(key_text or "")
-    if len(data) < 3 + 1 + 64 or data[0] != FORMAT_VERSION:
-        raise LizenzFehler("Das ist kein gültiger Lizenzschlüssel.")
-    payload, sig = data[:-64], data[-64:]
-    pub = Ed25519PublicKey.from_public_bytes(bytes.fromhex(PUBLIC_KEY_HEX))
-    try:
-        pub.verify(sig, payload)
-    except InvalidSignature:
+    """Gibt die Seriennummer zurück oder wirft LizenzFehler."""
+    n = _decode(key_text)
+    mac = n >> 27
+    low = (n & ((1 << 27) - 1)) ^ _mask(mac)
+    version, serial = low >> 24, low & ((1 << 24) - 1)
+    if version != VERSION or serial == 0 or not hmac.compare_digest(
+            mac.to_bytes(13, "big"), _mac(version, serial).to_bytes(13, "big")):
         raise LizenzFehler("Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.")
-    issued = EPOCH + _dt.timedelta(days=int.from_bytes(payload[1:3], "big"))
-    return payload[3:].decode("utf-8"), issued
+    return serial
+
+
+def normalisieren(key_text):
+    return _encode(_decode(key_text))

@@ -27,7 +27,7 @@ from PySide6.QtGui import (QDesktopServices, QImage, QImageReader, QPainter, QAc
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrinterInfo
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QComboBox, QDialog, QDialogButtonBox, QFileDialog,
-                               QFormLayout, QHBoxLayout, QPlainTextEdit,
+                               QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMainWindow,
                                QMessageBox, QPushButton, QSpinBox,
                                QStatusBar, QTableWidget, QTableWidgetItem,
@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "Anhang-Drucker"
-APP_VERSION = "2.2"
+APP_VERSION = "2.3"
 TRIAL_DAYS = 3
 SHOP_URL = ""  # z. B. Link zur Verkaufsseite; leer = kein Kaufen-Knopf
 COPYRIGHT_HOLDER = "N0VA49"
@@ -1201,12 +1201,12 @@ def open_support_mail(win):
 class LicenseState:
     def __init__(self):
         self.data = load_json(LICENSE_FILE(), {})
-        self.name = None
+        self.serial = None
         if self.data.get("key"):
             try:
-                self.name, _d = lizenz.pruefen(self.data["key"])
+                self.serial = lizenz.pruefen(self.data["key"])
             except lizenz.LizenzFehler:
-                self.name = None
+                self.serial = None
         first = self._first_start()
         self.trial_left = max(0, TRIAL_DAYS - int((time.time() - first) // 86400))
 
@@ -1236,22 +1236,30 @@ class LicenseState:
 
     @property
     def licensed(self):
-        return bool(self.name)
+        return bool(self.serial)
+
+    @property
+    def name(self):
+        return (self.data.get("name") or "").strip()
 
     @property
     def may_print(self):
         return self.licensed or self.trial_left > 0
 
-    def activate(self, key):
-        name, _d = lizenz.pruefen(key)
-        self.data["key"] = key.strip()
+    def activate(self, key, name=""):
+        serial = lizenz.pruefen(key)
+        self.data["key"] = lizenz.normalisieren(key)
+        self.data["name"] = name.strip()
         save_json(LICENSE_FILE(), self.data)
-        self.name = name
-        return name
+        self.serial = serial
+        return serial
 
     def label(self):
         if self.licensed:
-            return _("Lizenziert für: {name}").format(name=self.name)
+            nr = f"{self.serial:06d}"
+            if self.name:
+                return _("Lizenziert für: {name}").format(name=self.name) + f" ({_('Nr.')} {nr})"
+            return _("Lizenziert (Nr. {nr})").format(nr=nr)
         if self.trial_left > 0:
             return (_("Testversion: noch 1 Tag") if self.trial_left == 1 else
                     _("Testversion: noch {n} Tage").format(n=self.trial_left))
@@ -1281,12 +1289,18 @@ class LicenseDialog(QDialog):
         txt += _("Lizenzschlüssel hier einfügen:")
         info.setText(txt)
         lay.addWidget(info)
-        self.ed = QPlainTextEdit()
-        self.ed.setPlaceholderText("XXXXX-XXXXX-XXXXX-…")
-        self.ed.setFixedHeight(80)
+        self.ed = QLineEdit()
+        self.ed.setPlaceholderText("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX")
+        f = self.ed.font()
+        f.setFamily("Consolas")
+        f.setPointSize(f.pointSize() + 2)
+        self.ed.setFont(f)
         if lic.data.get("key"):
-            self.ed.setPlainText(lic.data["key"])
+            self.ed.setText(lic.data["key"])
         lay.addWidget(self.ed)
+        lay.addWidget(QLabel(_("Name / Firma (optional):")))
+        self.ed_name = QLineEdit(lic.name)
+        lay.addWidget(self.ed_name)
         bb = QDialogButtonBox()
         self.btn_ok = bb.addButton(_("Aktivieren"), QDialogButtonBox.AcceptRole)
         bb.addButton(_("Schließen"), QDialogButtonBox.RejectRole)
@@ -1296,11 +1310,12 @@ class LicenseDialog(QDialog):
 
     def on_ok(self):
         try:
-            name = self.lic.activate(self.ed.toPlainText())
+            self.lic.activate(self.ed.text(), self.ed_name.text())
         except lizenz.LizenzFehler as e:
-            QMessageBox.warning(self, APP_NAME, str(e))
+            QMessageBox.warning(self, APP_NAME, _(str(e)))
             return
-        QMessageBox.information(self, APP_NAME, _("Vielen Dank! {app} ist jetzt lizenziert für:").format(app=APP_NAME) + f"\n\n{name}")
+        QMessageBox.information(self, APP_NAME, _("Vielen Dank! {app} ist jetzt lizenziert.").format(app=APP_NAME)
+                                + "\n\n" + self.lic.label())
         self.accept()
 
 
@@ -1548,7 +1563,8 @@ class MainWindow(QMainWindow):
         # --- Aktualisieren-Zeile
         ref = QHBoxLayout()
         self.btn_refresh = QPushButton(_("E-Mails jetzt abrufen"))
-        self.btn_refresh.clicked.connect(self.on_refresh)
+        self.btn_refresh.clicked.connect(lambda: self.on_refresh(full=True))
+        self.btn_refresh.setToolTip(_("Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab."))
         self.cb_auto = QCheckBox(_("Automatisch abrufen alle"))
         self.cb_auto.setChecked(self.settings.get("auto", True))
         self.sp_auto = QSpinBox()
@@ -1908,12 +1924,14 @@ class MainWindow(QMainWindow):
         self.update_buttons()
 
     # ---------------- Abrufen --------------------------------------
-    def on_refresh(self, silent=False):
+    def on_refresh(self, silent=False, full=None):
         if not self.gmail.connected or self.busy:
             return
+        if full is None:
+            full = not silent  # Knopf „E-Mails jetzt abrufen“: alles neu einlesen
         self.save_settings()
         days = self.sp_days.value()
-        known = dict(self.state["messages"])
+        known = {} if full else dict(self.state["messages"])
         own = (self.gmail.email or "").lower()
 
         def job(progress):
@@ -1929,7 +1947,9 @@ class MainWindow(QMainWindow):
                     for a in atts:
                         a.pop("inline_data", None) if a.get("att_id") else None
                     known[mid] = atts
-            return ids, known
+            # mit dem Postfach abgleichen: gelöschte oder verschobene E-Mails verschwinden
+            current = set(ids)
+            return ids, {k: v for k, v in known.items() if k in current}
 
         def done(res):
             ids, known_new = res

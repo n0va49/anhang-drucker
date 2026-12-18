@@ -2,17 +2,15 @@
 """
 Lizenz-Generator (nur für den Hersteller, NICHT an Kunden weitergeben).
 
-Erwartet die Datei privater_schluessel.pem im selben Ordner.
-Erzeugt für einen Kundennamen einen Lizenzschlüssel, kopiert ihn in die
-Zwischenablage und trägt ihn in lizenzen.csv ein.
+Erzeugt Lizenzschlüssel im Format XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.
+Jeder Schlüssel bekommt eine fortlaufende Seriennummer; alle Schlüssel
+werden in lizenzen.csv neben dem Programm festgehalten.
 """
 import csv
 import datetime as dt
 import os
 import subprocess
 import sys
-
-from cryptography.hazmat.primitives import serialization
 
 import lizenz
 
@@ -23,14 +21,25 @@ def base_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 
-def load_private_key():
-    path = os.path.join(base_dir(), "privater_schluessel.pem")
-    if not os.path.exists(path):
-        print("FEHLER: privater_schluessel.pem fehlt in", base_dir())
-        input("Enter zum Beenden …")
-        sys.exit(1)
-    with open(path, "rb") as f:
-        return serialization.load_pem_private_key(f.read(), password=None)
+CSV = os.path.join(base_dir(), "lizenzen.csv")
+HEADER = ["Nr", "Datum", "Name", "E-Mail", "Bestellnummer", "Lizenzschlüssel"]
+
+
+def last_serial():
+    if not os.path.exists(CSV):
+        return 0
+    with open(CSV, newline="", encoding="utf-8-sig") as f:
+        nums = [int(r["Nr"]) for r in csv.DictReader(f, delimiter=";") if (r.get("Nr") or "").isdigit()]
+    return max(nums, default=0)
+
+
+def append(rows):
+    new = not os.path.exists(CSV)
+    with open(CSV, "a", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f, delimiter=";")
+        if new:
+            w.writerow(HEADER)
+        w.writerows(rows)
 
 
 def to_clipboard(text):
@@ -43,33 +52,54 @@ def to_clipboard(text):
     return False
 
 
+def make(serial):
+    code = lizenz.erzeugen(serial)
+    assert lizenz.pruefen(code) == serial  # Gegenprobe
+    return code
+
+
+def single():
+    name = input("Kundenname (Firma oder Person): ").strip()
+    email = input("E-Mail des Kunden (nur für deine Liste, optional): ").strip()
+    order = input("Bestellnummer (optional): ").strip()
+    nr = last_serial() + 1
+    code = make(nr)
+    append([[nr, dt.date.today().strftime("%d.%m.%Y"), name, email, order, code]])
+    print(f"\nLizenz Nr. {nr:06d}:\n\n    {code}\n")
+    if to_clipboard(code):
+        print("(in die Zwischenablage kopiert)\n")
+
+
+def batch():
+    try:
+        n = int(input("Wie viele Schlüssel? ").strip())
+    except ValueError:
+        print("Bitte eine Zahl eingeben.\n")
+        return
+    start = last_serial() + 1
+    today = dt.date.today().strftime("%d.%m.%Y")
+    codes = [make(start + i) for i in range(n)]
+    append([[start + i, today, "(Vorrat)", "", "", c] for i, c in enumerate(codes)])
+    out = os.path.join(base_dir(), f"schluessel_{start:06d}-{start + n - 1:06d}.txt")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write("\n".join(codes) + "\n")
+    print(f"\n{n} Schlüssel gespeichert in:\n    {out}\n"
+          "(eine Zeile pro Schlüssel, z. B. zum Hochladen bei Digistore24 als Lizenzschlüssel-Liste)\n")
+
+
 def main():
-    key = load_private_key()
-    csv_path = os.path.join(base_dir(), "lizenzen.csv")
-    print("=== Lizenz-Generator Anhang-Drucker ===")
-    print("Leere Eingabe beendet das Programm.\n")
+    print("=== Lizenz-Generator Anhang-Drucker ===\n")
     while True:
-        name = input("Kundenname (Firma oder Person): ").strip()
-        if not name:
+        print("1 = Schlüssel für einen Kunden")
+        print("2 = Mehrere Schlüssel auf Vorrat (Textdatei)")
+        print("Enter = Beenden")
+        c = input("> ").strip()
+        if c == "1":
+            single()
+        elif c == "2":
+            batch()
+        elif not c:
             break
-        email = input("E-Mail des Kunden (nur für deine Liste, optional): ").strip()
-        order = input("Bestellnummer (optional): ").strip()
-        try:
-            code = lizenz.erzeugen(key, name)
-            lizenz.pruefen(code)  # Gegenprobe
-        except lizenz.LizenzFehler as e:
-            print("FEHLER:", e, "\n")
-            continue
-        print("\nLizenzschlüssel für", name, ":\n")
-        print(code, "\n")
-        if to_clipboard(code):
-            print("(in die Zwischenablage kopiert)\n")
-        new = not os.path.exists(csv_path)
-        with open(csv_path, "a", newline="", encoding="utf-8-sig") as f:
-            w = csv.writer(f, delimiter=";")
-            if new:
-                w.writerow(["Datum", "Name", "E-Mail", "Bestellnummer", "Lizenzschlüssel"])
-            w.writerow([dt.date.today().strftime("%d.%m.%Y"), name, email, order, code])
 
 
 if __name__ == "__main__":

@@ -3678,6 +3678,160 @@ TR['tr'].update({
 })
 
 
+TR['en'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'The license key must have 25 characters (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'The license key is invalid. Please paste it exactly as you received it.',
+    'Lizenziert (Nr. {nr})':
+        'Licensed (No. {nr})',
+    'Nr.':
+        'No.',
+    'Name / Firma (optional):':
+        'Name / company (optional):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Thank you! {app} is now licensed.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Re-reads all emails in the period and syncs the list with the mailbox.',
+})
+
+TR['fr'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'La clé de licence doit comporter 25 caractères (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        "La clé de licence n'est pas valide. Collez-la exactement telle que vous l'avez reçue.",
+    'Lizenziert (Nr. {nr})':
+        'Sous licence (n° {nr})',
+    'Nr.':
+        'n°',
+    'Name / Firma (optional):':
+        'Nom / entreprise (facultatif) :',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Merci ! {app} est désormais sous licence.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Relit tous les e-mails de la période et synchronise la liste avec la boîte mail.',
+})
+
+TR['es'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'La clave de licencia debe tener 25 caracteres (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'La clave de licencia no es válida. Péguela exactamente como la recibió.',
+    'Lizenziert (Nr. {nr})':
+        'Con licencia (n.º {nr})',
+    'Nr.':
+        'n.º',
+    'Name / Firma (optional):':
+        'Nombre / empresa (opcional):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        '¡Gracias! {app} ya tiene licencia.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Vuelve a leer todos los correos del periodo y sincroniza la lista con el buzón.',
+})
+
+TR['it'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'La chiave di licenza deve avere 25 caratteri (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        "La chiave di licenza non è valida. Incollala esattamente come l'hai ricevuta.",
+    'Lizenziert (Nr. {nr})':
+        'Con licenza (n. {nr})',
+    'Nr.':
+        'n.',
+    'Name / Firma (optional):':
+        'Nome / azienda (facoltativo):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Grazie! {app} è ora concesso in licenza.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        "Rilegge tutte le e-mail del periodo e sincronizza l'elenco con la casella.",
+})
+
+TR['pt'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'A chave de licença deve ter 25 caracteres (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'A chave de licença é inválida. Cole-a exatamente como a recebeu.',
+    'Lizenziert (Nr. {nr})':
+        'Licenciado (n.º {nr})',
+    'Nr.':
+        'n.º',
+    'Name / Firma (optional):':
+        'Nome / empresa (opcional):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Obrigado! O {app} está agora licenciado.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Volta a ler todos os e-mails do período e sincroniza a lista com a caixa de correio.',
+})
+
+TR['nl'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'De licentiesleutel moet 25 tekens hebben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'De licentiesleutel is ongeldig. Plak hem precies zoals u hem hebt ontvangen.',
+    'Lizenziert (Nr. {nr})':
+        'Gelicentieerd (nr. {nr})',
+    'Nr.':
+        'nr.',
+    'Name / Firma (optional):':
+        'Naam / bedrijf (optioneel):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Bedankt! {app} is nu gelicentieerd.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Leest alle e-mails in de periode opnieuw in en synchroniseert de lijst met de mailbox.',
+})
+
+TR['pl'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'Klucz licencyjny musi mieć 25 znaków (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'Klucz licencyjny jest nieprawidłowy. Wklej go dokładnie w otrzymanej postaci.',
+    'Lizenziert (Nr. {nr})':
+        'Licencja (nr {nr})',
+    'Nr.':
+        'nr',
+    'Name / Firma (optional):':
+        'Imię i nazwisko / firma (opcjonalnie):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Dziękujemy! {app} ma teraz licencję.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Ponownie wczytuje wszystkie wiadomości z okresu i synchronizuje listę ze skrzynką.',
+})
+
+TR['ru'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'Лицензионный ключ должен содержать 25 символов (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'Лицензионный ключ недействителен. Вставьте его точно в том виде, в каком получили.',
+    'Lizenziert (Nr. {nr})':
+        'Лицензия (№ {nr})',
+    'Nr.':
+        '№',
+    'Name / Firma (optional):':
+        'Имя / компания (необязательно):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Спасибо! {app} теперь лицензирован.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Заново читает все письма за период и синхронизирует список с почтовым ящиком.',
+})
+
+TR['tr'].update({
+    'Der Lizenzschlüssel muss 25 Zeichen haben (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).':
+        'Lisans anahtarı 25 karakter olmalıdır (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX).',
+    'Der Lizenzschlüssel ist ungültig. Bitte genau so einfügen, wie Sie ihn erhalten haben.':
+        'Lisans anahtarı geçersiz. Lütfen aldığınız şekliyle aynen yapıştırın.',
+    'Lizenziert (Nr. {nr})':
+        'Lisanslı (No. {nr})',
+    'Nr.':
+        'No.',
+    'Name / Firma (optional):':
+        'Ad / firma (isteğe bağlı):',
+    'Vielen Dank! {app} ist jetzt lizenziert.':
+        'Teşekkürler! {app} artık lisanslı.',
+    'Liest alle E-Mails im Zeitraum neu ein und gleicht die Liste mit dem Postfach ab.':
+        'Dönemdeki tüm e-postaları yeniden okur ve listeyi posta kutusuyla eşitler.',
+})
+
+
 LEGAL = {
     'de': {
         'eula_title': 'Lizenzvertrag (Endbenutzer)',
