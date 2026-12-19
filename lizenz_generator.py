@@ -105,7 +105,7 @@ def batch():
 
 
 def main():
-    print("=== Lizenz-Generator Anhang-Drucker ===\n")
+    print("=== Lizenz-Generator PrintPilot Mail ===\n")
     while True:
         print("1 = Schlüssel für einen Kunden")
         print("2 = Mehrere Schlüssel auf Vorrat (Textdatei)")

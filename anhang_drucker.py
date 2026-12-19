@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Anhang-Drucker
+PrintPilot Mail (früher Anhang-Drucker)
 Liest ein E-Mail-Postfach (IMAP mit App-Passwort, z. B. Gmail, GMX, WEB.DE,
 T-Online, IONOS – oder Gmail über die Google-API), sammelt alle PDF-, JPEG-
 und PNG-Anhänge in einer Liste und druckt sie auf Knopfdruck.
@@ -39,8 +39,8 @@ import sprachen
 from icon_data import ICON_PNG
 from sprachen import _
 
-APP_NAME = "Anhang-Drucker"
-APP_VERSION = "2.4"
+APP_NAME = "PrintPilot Mail"
+APP_VERSION = "2.5"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
@@ -72,7 +72,13 @@ def app_dir():
 
 def data_dir():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    d = os.path.join(base, "AnhangDrucker")
+    d = os.path.join(base, "PrintPilotMail")
+    old = os.path.join(base, "AnhangDrucker")  # Daten der Vorversion übernehmen
+    if not os.path.exists(d) and os.path.isdir(old):
+        try:
+            os.rename(old, d)
+        except OSError:
+            pass
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -969,7 +975,7 @@ def apply_appearance(app, settings):
 
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_NAME = "AnhangDrucker"
+RUN_NAME = "PrintPilotMail"
 
 
 def own_command(extra_args=()):
@@ -1222,7 +1228,13 @@ class LicenseState:
         if os.name == "nt":
             try:
                 import winreg
-                reg = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\AnhangDrucker")
+                for old in (r"Software\AnhangDrucker",):
+                    try:
+                        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, old) as ok:
+                            cands.append(int(winreg.QueryValueEx(ok, "t")[0]))
+                    except OSError:
+                        pass
+                reg = winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\PrintPilotMail")
                 cands.append(int(winreg.QueryValueEx(reg, "t")[0]))
             except Exception:
                 pass

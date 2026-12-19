@@ -25,21 +25,21 @@ jobs:
           SHOP_URL: ${{ vars.SHOP_URL }}
         run: |
           "SUPPORT_EMAIL = `"$env:SUPPORT_EMAIL`"`nSHOP_URL = `"$env:SHOP_URL`"" | Out-File -Encoding utf8 kontakt.py
-      - name: AnhangDrucker.exe bauen
-        run: python -m PyInstaller --noconfirm --onefile --windowed --icon icon.ico --hidden-import kontakt --name AnhangDrucker --collect-data googleapiclient --collect-binaries pypdfium2_raw --collect-data pypdfium2 --exclude-module tkinter anhang_drucker.py
+      - name: PrintPilotMail.exe bauen
+        run: python -m PyInstaller --noconfirm --onefile --windowed --icon icon.ico --hidden-import kontakt --name PrintPilotMail --collect-data googleapiclient --collect-binaries pypdfium2_raw --collect-data pypdfium2 --exclude-module tkinter anhang_drucker.py
       - name: LizenzGenerator.exe bauen
         run: python -m PyInstaller --noconfirm --onefile --console --icon icon.ico --name LizenzGenerator --exclude-module tkinter --exclude-module PySide6 --exclude-module googleapiclient lizenz_generator.py
       - name: Selbsttest
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force selbsttest | Out-Null
-          Start-Process -Wait -FilePath dist\AnhangDrucker.exe -ArgumentList "--selbsttest", "$PWD\selbsttest"
+          Start-Process -Wait -FilePath dist\PrintPilotMail.exe -ArgumentList "--selbsttest", "$PWD\selbsttest"
           Get-Content selbsttest\selbsttest.txt
           if (-not (Select-String -Path selbsttest\selbsttest.txt -Pattern "druck ok")) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
-          name: AnhangDrucker
-          path: dist/AnhangDrucker.exe
+          name: PrintPilotMail
+          path: dist/PrintPilotMail.exe
       - uses: actions/upload-artifact@v4
         with:
           name: LizenzGenerator
@@ -50,4 +50,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-${{ github.run_number }}"
-          gh release create $tag dist/AnhangDrucker.exe dist/LizenzGenerator.exe --title "Build ${{ github.run_number }}" --notes "Automatisch gebaut aus ${{ github.sha }}" --prerelease
+          gh release create $tag dist/PrintPilotMail.exe dist/LizenzGenerator.exe --title "Build ${{ github.run_number }}" --notes "Automatisch gebaut aus ${{ github.sha }}" --prerelease
