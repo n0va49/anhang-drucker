@@ -4004,6 +4004,89 @@ TR['tr'].update({
 })
 
 
+# Microsoft-Anmeldung (Outlook.com / Hotmail / Microsoft 365)
+TR['en'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Sign-in via Microsoft: when you save, your browser opens and you sign in to Microsoft there. No password needed. If the connection is refused afterwards: in Outlook on the web, go to Settings → Mail → Forwarding and IMAP and allow devices and apps to use IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'Microsoft sign-in is not set up in this version.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Your Microsoft sign-in has expired. Please sign in to Microsoft again under “Set up email account …”.',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Microsoft sign-in failed.',
+    'Bei Microsoft anmelden und speichern': 'Sign in with Microsoft and save',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Your browser has been opened. Please sign in to Microsoft there and allow access. This window will close automatically afterwards.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft accepted the sign-in, but IMAP access was refused. In Outlook on the web, go to Settings → Mail → Forwarding and IMAP, allow devices and apps to use IMAP and try again.',
+})
+TR['fr'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Connexion via Microsoft : lors de l’enregistrement, votre navigateur s’ouvre et vous vous connectez à Microsoft. Aucun mot de passe nécessaire. Si la connexion est ensuite refusée : dans Outlook sur le web, sous Paramètres → Courrier → Transfert et IMAP, autorisez les appareils et applications à utiliser IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'La connexion Microsoft n’est pas configurée dans cette version.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Votre connexion Microsoft a expiré. Veuillez vous reconnecter à Microsoft via « Configurer le compte e-mail … ».',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Échec de la connexion à Microsoft.',
+    'Bei Microsoft anmelden und speichern': 'Se connecter avec Microsoft et enregistrer',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Votre navigateur a été ouvert. Connectez-vous à Microsoft et autorisez l’accès. Cette fenêtre se fermera ensuite automatiquement.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft a accepté la connexion, mais l’accès IMAP a été refusé. Dans Outlook sur le web, sous Paramètres → Courrier → Transfert et IMAP, autorisez les appareils et applications à utiliser IMAP, puis réessayez.',
+})
+TR['es'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Inicio de sesión con Microsoft: al guardar se abre su navegador y allí inicia sesión en Microsoft. No se necesita contraseña. Si después se rechaza la conexión: en Outlook en la web, vaya a Configuración → Correo → Reenvío e IMAP y permita que los dispositivos y aplicaciones usen IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'El inicio de sesión con Microsoft no está configurado en esta versión.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Su sesión de Microsoft ha caducado. Vuelva a iniciar sesión en Microsoft en «Configurar cuenta de correo …».',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Error al iniciar sesión en Microsoft.',
+    'Bei Microsoft anmelden und speichern': 'Iniciar sesión con Microsoft y guardar',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Se ha abierto su navegador. Inicie sesión en Microsoft y permita el acceso. Esta ventana se cerrará automáticamente después.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft aceptó el inicio de sesión, pero se rechazó el acceso IMAP. En Outlook en la web, vaya a Configuración → Correo → Reenvío e IMAP, permita que los dispositivos y aplicaciones usen IMAP e inténtelo de nuevo.',
+})
+TR['it'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Accesso tramite Microsoft: al salvataggio si apre il browser, dove accedete a Microsoft. Nessuna password necessaria. Se poi la connessione viene rifiutata: in Outlook sul web, in Impostazioni → Posta → Inoltro e IMAP, consentite a dispositivi e app di usare IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'L’accesso Microsoft non è configurato in questa versione.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'L’accesso Microsoft è scaduto. Accedete di nuovo a Microsoft da «Configura account e-mail …».',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Accesso a Microsoft non riuscito.',
+    'Bei Microsoft anmelden und speichern': 'Accedi con Microsoft e salva',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Il browser è stato aperto. Accedete a Microsoft e consentite l’accesso. Questa finestra si chiuderà poi automaticamente.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft ha accettato l’accesso, ma l’accesso IMAP è stato rifiutato. In Outlook sul web, in Impostazioni → Posta → Inoltro e IMAP, consentite a dispositivi e app di usare IMAP e riprovate.',
+})
+TR['pt'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Início de sessão via Microsoft: ao guardar, o seu navegador abre-se e inicia sessão na Microsoft. Não é necessária palavra-passe. Se a ligação for recusada depois: no Outlook na Web, em Definições → Correio → Reencaminhamento e IMAP, permita que dispositivos e aplicações usem IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'O início de sessão Microsoft não está configurado nesta versão.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'A sua sessão Microsoft expirou. Inicie sessão novamente na Microsoft em «Configurar conta de e-mail …».',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Falha no início de sessão na Microsoft.',
+    'Bei Microsoft anmelden und speichern': 'Iniciar sessão com a Microsoft e guardar',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'O seu navegador foi aberto. Inicie sessão na Microsoft e permita o acesso. Esta janela fecha-se automaticamente depois.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'A Microsoft aceitou o início de sessão, mas o acesso IMAP foi recusado. No Outlook na Web, em Definições → Correio → Reencaminhamento e IMAP, permita que dispositivos e aplicações usem IMAP e tente novamente.',
+})
+TR['nl'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Aanmelden via Microsoft: bij het opslaan opent uw browser en meldt u zich daar aan bij Microsoft. Geen wachtwoord nodig. Wordt de verbinding daarna geweigerd: sta in Outlook op het web onder Instellingen → E-mail → Doorsturen en IMAP toe dat apparaten en apps IMAP gebruiken.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'Aanmelden via Microsoft is in deze versie niet ingesteld.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Uw Microsoft-aanmelding is verlopen. Meld u opnieuw aan bij Microsoft via „E-mailaccount instellen …”.',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Aanmelden bij Microsoft mislukt.',
+    'Bei Microsoft anmelden und speichern': 'Aanmelden bij Microsoft en opslaan',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Uw browser is geopend. Meld u daar aan bij Microsoft en sta de toegang toe. Dit venster sluit daarna vanzelf.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft heeft de aanmelding geaccepteerd, maar IMAP-toegang werd geweigerd. Sta in Outlook op het web onder Instellingen → E-mail → Doorsturen en IMAP toe dat apparaten en apps IMAP gebruiken en probeer het opnieuw.',
+})
+TR['pl'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Logowanie przez Microsoft: po zapisaniu otworzy się przeglądarka, w której logujesz się do Microsoft. Hasło nie jest potrzebne. Jeśli połączenie zostanie potem odrzucone: w Outlooku w sieci Web w Ustawienia → Poczta → Przekazywanie dalej i IMAP zezwól urządzeniom i aplikacjom na używanie IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'Logowanie przez Microsoft nie jest skonfigurowane w tej wersji.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Logowanie Microsoft wygasło. Zaloguj się ponownie do Microsoft w „Konfiguracja konta e-mail …”.',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Logowanie do Microsoft nie powiodło się.',
+    'Bei Microsoft anmelden und speichern': 'Zaloguj się przez Microsoft i zapisz',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Przeglądarka została otwarta. Zaloguj się tam do Microsoft i zezwól na dostęp. To okno zamknie się potem samo.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft zaakceptował logowanie, ale dostęp IMAP został odrzucony. W Outlooku w sieci Web w Ustawienia → Poczta → Przekazywanie dalej i IMAP zezwól urządzeniom i aplikacjom na używanie IMAP i spróbuj ponownie.',
+})
+TR['ru'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Вход через Microsoft: при сохранении откроется браузер, где вы входите в Microsoft. Пароль не нужен. Если затем соединение отклоняется: в Outlook в Интернете откройте Параметры → Почта → Пересылка и IMAP и разрешите устройствам и приложениям использовать IMAP.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'Вход через Microsoft в этой версии не настроен.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Срок входа в Microsoft истёк. Войдите в Microsoft снова через «Настройка почтового ящика …».',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Не удалось войти в Microsoft.',
+    'Bei Microsoft anmelden und speichern': 'Войти через Microsoft и сохранить',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Браузер открыт. Войдите в Microsoft и разрешите доступ. Это окно затем закроется автоматически.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft принял вход, но доступ по IMAP отклонён. В Outlook в Интернете откройте Параметры → Почта → Пересылка и IMAP, разрешите устройствам и приложениям использовать IMAP и повторите попытку.',
+})
+TR['tr'].update({
+    'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.': 'Microsoft ile oturum açma: Kaydettiğinizde tarayıcınız açılır ve orada Microsoft’ta oturum açarsınız. Parola gerekmez. Bağlantı daha sonra reddedilirse: Web üzerinde Outlook’ta Ayarlar → Posta → İletme ve IMAP altında cihazların ve uygulamaların IMAP kullanmasına izin verin.',
+    'Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet.': 'Microsoft ile oturum açma bu sürümde ayarlanmamış.',
+    'Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ erneut bei Microsoft anmelden.': 'Microsoft oturumunuzun süresi doldu. Lütfen “E-posta hesabını ayarla …” altında Microsoft’ta yeniden oturum açın.',
+    'Anmeldung bei Microsoft fehlgeschlagen.': 'Microsoft’ta oturum açılamadı.',
+    'Bei Microsoft anmelden und speichern': 'Microsoft ile oturum aç ve kaydet',
+    'Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff erlauben. Dieses Fenster schließt sich danach von selbst.': 'Tarayıcınız açıldı. Lütfen orada Microsoft’ta oturum açın ve erişime izin verin. Bu pencere ardından kendiliğinden kapanır.',
+    'Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben und es erneut versuchen.': 'Microsoft oturum açmayı kabul etti ancak IMAP erişimi reddedildi. Web üzerinde Outlook’ta Ayarlar → Posta → İletme ve IMAP altında cihazların ve uygulamaların IMAP kullanmasına izin verin ve tekrar deneyin.',
+})
+
 LEGAL = {
     'de': {
         'eula_title': 'Lizenzvertrag (Endbenutzer)',

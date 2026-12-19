@@ -14,12 +14,13 @@ import socket
 import os
 import shutil
 import sys
+import threading
 import time
 import traceback
 from datetime import datetime
 from email.utils import parseaddr, parsedate_to_datetime
 
-from PySide6.QtCore import (QObject, QRunnable, QThreadPool, QTimer, Qt,
+from PySide6.QtCore import (QObject, QRunnable, QThreadPool, QTimer, Qt, QEventLoop,
                             QUrl, Signal, QRectF, QByteArray, QUrlQuery)
 from PySide6.QtGui import (QDesktopServices, QImage, QImageReader, QPainter, QAction,
                            QShortcut, QKeySequence, QTextDocument, QFont, QPageLayout,
@@ -29,7 +30,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMainWindow,
-                               QMessageBox, QPushButton, QSpinBox,
+                               QMessageBox, QPushButton, QSpinBox, QProgressDialog,
                                QStatusBar, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget, QGroupBox, QSizePolicy,
                                QSystemTrayIcon, QMenu, QTextBrowser, QStyleFactory)
@@ -40,16 +41,18 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "2.6"
+APP_VERSION = "2.7"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
 COPYRIGHT_YEAR = 2026
 SUPPORT_EMAIL = ""
-try:  # wird beim Bauen aus den GitHub-Variablen SUPPORT_EMAIL und SHOP_URL erzeugt
+MS_CLIENT_ID = ""  # Anwendungs-ID (Client-ID) der App-Registrierung im Microsoft-Entra-Portal
+try:  # wird beim Bauen aus den GitHub-Variablen SUPPORT_EMAIL, SHOP_URL und MS_CLIENT_ID erzeugt
     import kontakt
     SUPPORT_EMAIL = getattr(kontakt, "SUPPORT_EMAIL", "") or SUPPORT_EMAIL
     SHOP_URL = getattr(kontakt, "SHOP_URL", "") or SHOP_URL
+    MS_CLIENT_ID = getattr(kontakt, "MS_CLIENT_ID", "") or MS_CLIENT_ID
 except ImportError:
     pass
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
@@ -91,6 +94,7 @@ def cache_dir():
 
 CREDENTIALS_FILE = lambda: os.path.join(data_dir(), "credentials.json")
 TOKEN_FILE = lambda: os.path.join(data_dir(), "token.json")
+MS_TOKEN_FILE = lambda: os.path.join(data_dir(), "microsoft_token.dat")
 STATE_FILE = lambda: os.path.join(data_dir(), "status.json")
 SETTINGS_FILE = lambda: os.path.join(data_dir(), "einstellungen.json")
 ACCOUNT_FILE = lambda: os.path.join(data_dir(), "konto.json")
@@ -301,8 +305,14 @@ def unprotect_secret(stored):
 # Name -> (Server, Port, Hinweis)
 # Name -> (Server, Port, Hinweis, Domains für die automatische Erkennung)
 # Port 993 = SSL/TLS, andere Ports (z. B. 143, 1143) = STARTTLS
+MS_PROVIDER = "Outlook.com / Hotmail / Microsoft 365"
+MS_IMAP_HOST = "outlook.office365.com"
+MS_AUTHORITY = "https://login.microsoftonline.com/common"
+MS_SCOPES = ["https://outlook.office.com/IMAP.AccessAsUser.All"]  # offline_access ergänzt MSAL selbst
+
 PROVIDERS = [
     ('Gmail / Google Workspace', 'imap.gmail.com', 993, 'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.', 'gmail.com googlemail.com'),
+    (MS_PROVIDER, MS_IMAP_HOST, 993, 'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.', 'outlook.com outlook.de outlook.at outlook.fr outlook.it outlook.es hotmail.com hotmail.de hotmail.fr hotmail.it hotmail.es hotmail.co.uk live.com live.de live.at live.fr live.it live.nl msn.com'),
     ('GMX', 'imap.gmx.net', 993, 'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.', 'gmx.de gmx.net gmx.at gmx.ch'),
     ('WEB.DE', 'imap.web.de', 993, 'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.', 'web.de'),
     ('T-Online / Telekom', 'secureimap.t-online.de', 993, 'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.', 't-online.de magenta.de'),
@@ -413,6 +423,65 @@ def find_part(part, part_id):
     return part
 
 
+class MsAuth:
+    """Microsoft-Anmeldung (OAuth 2.0) für Outlook.com, Hotmail und Microsoft 365.
+    Die Anmeldedaten (Token) werden mit DPAPI verschlüsselt im Datenordner gespeichert."""
+
+    def __init__(self):
+        import msal
+        if not MS_CLIENT_ID:
+            raise RuntimeError(_("Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet."))
+        self.cache = msal.SerializableTokenCache()
+        try:
+            with open(MS_TOKEN_FILE(), "r", encoding="utf-8") as f:
+                self.cache.deserialize(unprotect_secret(f.read().strip()))
+        except (OSError, ValueError):
+            pass
+        self.app = msal.PublicClientApplication(MS_CLIENT_ID, authority=MS_AUTHORITY, token_cache=self.cache)
+
+    def _save(self):
+        if self.cache.has_state_changed:
+            with open(MS_TOKEN_FILE(), "w", encoding="utf-8") as f:
+                f.write(protect_secret(self.cache.serialize()))
+
+    def token(self, user="", interactive=False):
+        """Liefert (Konto, Zugriffstoken). Ohne interactive nur aus dem gespeicherten Token."""
+        accounts = self.app.get_accounts(username=user) if user else self.app.get_accounts()
+        result = None
+        if accounts:
+            result = self.app.acquire_token_silent(MS_SCOPES, account=accounts[0])
+        if not (result and "access_token" in result):
+            if not interactive:
+                raise RuntimeError(_("Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ "
+                                     "erneut bei Microsoft anmelden."))
+            result = self.app.acquire_token_interactive(MS_SCOPES, login_hint=user or None,
+                                                        prompt="select_account", timeout=300)
+        if not result or "access_token" not in result:
+            err = (result or {}).get("error_description") or (result or {}).get("error") or "?"
+            raise RuntimeError(_("Anmeldung bei Microsoft fehlgeschlagen.") + "\n\n(" + str(err).splitlines()[0] + ")")
+        self._save()
+        name = (result.get("id_token_claims") or {}).get("preferred_username") or user
+        if not name:
+            acc = self.app.get_accounts()
+            name = acc[0].get("username") if acc else ""
+        return name, result["access_token"]
+
+    @staticmethod
+    def forget():
+        try:
+            os.remove(MS_TOKEN_FILE())
+        except OSError:
+            pass
+
+
+def xoauth2(user, token):
+    return f"user={user}\x01auth=Bearer {token}\x01\x01".encode()
+
+
+def imap_ready(acc):
+    return acc.get("mode") == "imap" and bool(acc.get("password") or acc.get("auth") == "microsoft")
+
+
 class ImapMail:
     kind = "imap"
 
@@ -434,11 +503,13 @@ class ImapMail:
         acc = self.account()
         if acc.get("mode") != "imap" or not acc.get("host"):
             raise RuntimeError(_("Kein E-Mail-Konto eingerichtet."))
+        ms = acc.get("auth") == "microsoft"
         self.connect(acc["host"], int(acc.get("port") or 993), acc["user"],
-                     unprotect_secret(acc.get("password")), acc.get("folder") or "INBOX")
+                     None if ms else unprotect_secret(acc.get("password")), acc.get("folder") or "INBOX",
+                     oauth=ms)
         return self.email
 
-    def connect(self, host, port, user, password, folder):
+    def connect(self, host, port, user, password, folder, oauth=False):
         self.close()
         try:
             if int(port) == 993:
@@ -453,13 +524,34 @@ class ImapMail:
                 conn.starttls(ssl_context=ctx)
         except (socket.gaierror, OSError, imaplib.IMAP4.error) as e:
             raise RuntimeError(_("Server {server} nicht erreichbar ({fehler}).").format(server=f"{host}:{port}", fehler=e))
-        try:
-            conn.login(user, password)
-        except imaplib.IMAP4.error as e:
-            raise RuntimeError(
-                _("Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
-                  "und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.") + "\n\n(Server: "
-                + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
+        if oauth:
+            try:
+                user, token = MsAuth().token(user)
+                conn.authenticate("XOAUTH2", lambda _c: xoauth2(user, token))
+            except imaplib.IMAP4.error as e:
+                try:
+                    conn.shutdown()
+                except Exception:
+                    pass
+                raise RuntimeError(
+                    _("Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in "
+                      "Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für "
+                      "Geräte und Apps erlauben und es erneut versuchen.") + "\n\n(Server: "
+                    + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
+            except Exception:
+                try:
+                    conn.shutdown()
+                except Exception:
+                    pass
+                raise
+        else:
+            try:
+                conn.login(user, password)
+            except imaplib.IMAP4.error as e:
+                raise RuntimeError(
+                    _("Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
+                      "und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.") + "\n\n(Server: "
+                    + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
         typ, data = conn.select(_imap_quote(folder), readonly=True)
         if typ != "OK":
             conn.logout()
@@ -467,7 +559,7 @@ class ImapMail:
         typ, data = conn.response("UIDVALIDITY")
         self.uidvalidity = (data[0].decode() if data and data[0] else "0")
         self.conn, self.email, self.folder = conn, user, folder
-        self.login_data = (host, port, user, password, folder)
+        self.login_data = (host, port, user, password, folder, oauth)
 
     def close(self):
         if self.conn is not None:
@@ -482,6 +574,8 @@ class ImapMail:
         self.email = None
         acc = self.account()
         acc.pop("password", None)
+        if acc.pop("auth", None) == "microsoft":
+            MsAuth.forget()
         save_json(ACCOUNT_FILE(), acc)
 
     def _cmd(self, fn, *args):
@@ -1432,11 +1526,19 @@ class AccountDialog(QDialog):
     def is_api(self):
         return self.cmb.currentIndex() == len(PROVIDERS)
 
+    def is_ms(self):
+        return not self.is_api() and PROVIDERS[self.cmb.currentIndex()][0] == MS_PROVIDER
+
     def on_provider(self, *_a, keep=False):
         api = self.is_api()
         for w in (self.ed_user, self.ed_pw, self.ed_host, self.sp_port, self.ed_folder):
             w.setVisible(not api)
             self.form.labelForField(w).setVisible(not api)
+        ms = self.is_ms()
+        self.ed_pw.setVisible(not api and not ms)
+        self.form.labelForField(self.ed_pw).setVisible(not api and not ms)
+        self.btn_test.setText(_("Bei Microsoft anmelden und speichern") if ms
+                              else _("Verbindung prüfen und speichern"))
         self.btn_cred.setVisible(api)
         if api:
             self.hint.setText(_("Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter "
@@ -1478,6 +1580,9 @@ class AccountDialog(QDialog):
             self.result_account = acc
             self.accept()
             return
+        if self.is_ms():
+            self.save_microsoft()
+            return
         old = load_json(ACCOUNT_FILE(), {})
         user = self.ed_user.text().strip()
         host = self.ed_host.text().strip()
@@ -1500,6 +1605,48 @@ class AccountDialog(QDialog):
         QApplication.restoreOverrideCursor()
         acc = {"mode": "imap", "host": host, "port": self.sp_port.value(), "user": user,
                "folder": folder, "password": protect_secret(pw)}
+        save_json(ACCOUNT_FILE(), acc)
+        self.result_account = acc
+        self.accept()
+
+    def save_microsoft(self):
+        if not MS_CLIENT_ID:
+            QMessageBox.warning(self, APP_NAME, _("Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet."))
+            return
+        user = self.ed_user.text().strip()
+        host = self.ed_host.text().strip() or MS_IMAP_HOST
+        port = self.sp_port.value()
+        folder = self.ed_folder.text().strip() or "INBOX"
+        box = {}
+
+        def work():
+            try:
+                name, _tok = MsAuth().token(user, interactive=True)
+                m = ImapMail()
+                m.connect(host, port, name, None, folder, oauth=True)
+                box["user"] = m.email
+                m.close()
+            except Exception as e:  # noqa: BLE001
+                box["error"] = str(e) or e.__class__.__name__
+
+        info = QProgressDialog(_("Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff "
+                                 "erlauben. Dieses Fenster schließt sich danach von selbst."), "", 0, 0, self)
+        info.setWindowTitle(APP_NAME)
+        info.setCancelButton(None)
+        info.setWindowModality(Qt.WindowModal)
+        info.setMinimumDuration(0)
+        th = threading.Thread(target=work, daemon=True)
+        th.start()
+        info.show()
+        while th.is_alive():
+            QApplication.processEvents(QEventLoop.AllEvents, 100)
+            th.join(0.05)
+        info.close()
+        if "error" in box:
+            QMessageBox.warning(self, APP_NAME, box["error"])
+            return
+        acc = {"mode": "imap", "auth": "microsoft", "host": host, "port": port,
+               "user": box.get("user") or user, "folder": folder}
         save_json(ACCOUNT_FILE(), acc)
         self.result_account = acc
         self.accept()
@@ -1946,7 +2093,7 @@ class MainWindow(QMainWindow):
                             self.after_login, lambda m: (self.status(_("Bitte anmelden.")), self.update_buttons()))
             else:
                 self.status(_("Bitte anmelden."))
-        elif acc.get("mode") == "imap" and acc.get("password"):
+        elif imap_ready(acc):
             self.status(_("Verbinde mit {server} …").format(server=acc.get('host')))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login,
                         lambda m: (self.status(_("Anmeldung fehlgeschlagen:") + " " + m.splitlines()[0]),
@@ -1979,7 +2126,7 @@ class MainWindow(QMainWindow):
 
     def on_login(self):
         acc = load_json(ACCOUNT_FILE(), {})
-        if acc.get("mode") == "imap" and acc.get("password"):
+        if imap_ready(acc):
             self.status(_("Verbinde mit {server} …").format(server=acc.get('host')))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login)
             return
