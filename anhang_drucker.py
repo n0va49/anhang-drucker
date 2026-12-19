@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "2.5"
+APP_VERSION = "2.6"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
@@ -2042,6 +2042,9 @@ class MainWindow(QMainWindow):
         def done(res):
             ids, known_new = res
             before = {a["key"] for a in getattr(self, "all_items", [])}
+            if full:
+                # vollständiger Abgleich: aus der Liste gelöschte Einträge wieder anzeigen
+                self.state["hidden"] = {}
             self.state["messages"] = known_new
             self.save_state()
             self.current_ids = set(ids)
