@@ -23,32 +23,62 @@ jobs:
         env:
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
           SHOP_URL: ${{ vars.SHOP_URL }}
-          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
         run: |
-          "SUPPORT_EMAIL = `"$env:SUPPORT_EMAIL`"`nSHOP_URL = `"$env:SHOP_URL`"`nMS_CLIENT_ID = `"$env:MS_CLIENT_ID`"" | Out-File -Encoding utf8 kontakt.py
-      - name: PrintPilotMail.exe bauen
-        run: python -m PyInstaller --noconfirm --onefile --windowed --icon icon.ico --hidden-import kontakt --collect-submodules msal --name PrintPilotMail --collect-data googleapiclient --collect-binaries pypdfium2_raw --collect-data pypdfium2 --exclude-module tkinter anhang_drucker.py
+          "SUPPORT_EMAIL = `"$env:SUPPORT_EMAIL`"`nSHOP_URL = `"$env:SHOP_URL`"" | Out-File -Encoding utf8 kontakt.py
+      - name: PrintPilotMail bauen (Ordner-Version)
+        shell: pwsh
+        run: |
+          $env:PPM_ONEDIR = "1"
+          python -m PyInstaller --noconfirm --workpath build/onedir PrintPilotMail.spec
+      - name: PrintPilotMail.exe bauen (Einzeldatei)
+        shell: pwsh
+        run: |
+          $env:PPM_ONEDIR = "0"
+          python -m PyInstaller --noconfirm --workpath build/onefile PrintPilotMail.spec
       - name: LizenzGenerator.exe bauen
         run: python -m PyInstaller --noconfirm --onefile --console --icon icon.ico --name LizenzGenerator --exclude-module tkinter --exclude-module PySide6 --exclude-module googleapiclient lizenz_generator.py
       - name: Selbsttest
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force selbsttest | Out-Null
-          Start-Process -Wait -FilePath dist\PrintPilotMail.exe -ArgumentList "--selbsttest", "$PWD\selbsttest"
-          Get-Content selbsttest\selbsttest.txt
-          if (-not (Select-String -Path selbsttest\selbsttest.txt -Pattern "druck ok")) { exit 1 }
+          $i = 0
+          foreach ($exe in @("dist\PrintPilotMail\PrintPilotMail.exe", "dist\PrintPilotMail.exe")) {
+            $i++
+            $out = "$PWD\selbsttest$i"
+            New-Item -ItemType Directory -Force $out | Out-Null
+            Start-Process -Wait -FilePath $exe -ArgumentList "--selbsttest", $out
+            Write-Host "== $exe"
+            Get-Content "$out\selbsttest.txt"
+            if (-not (Select-String -Path "$out\selbsttest.txt" -Pattern "druck ok")) { exit 1 }
+          }
+      - name: Ordner-Version zippen
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\PrintPilotMail -DestinationPath dist\PrintPilotMail-win64.zip -CompressionLevel Optimal
+          Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: PrintPilotMail
-          path: dist/PrintPilotMail.exe
+          path: |
+            dist/PrintPilotMail-win64.zip
+            dist/PrintPilotMail.exe
       - uses: actions/upload-artifact@v4
         with:
           name: LizenzGenerator
           path: dist/LizenzGenerator.exe
-      - name: Release anlegen
+      - name: Release anlegen (Version aus anhang_drucker.py)
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "build-${{ github.run_number }}"
-          gh release create $tag dist/PrintPilotMail.exe dist/LizenzGenerator.exe --title "Build ${{ github.run_number }}" --notes "Automatisch gebaut aus ${{ github.sha }}" --prerelease
+          $m = Select-String -Path anhang_drucker.py -Pattern '^APP_VERSION = "([^"]+)"' | Select-Object -First 1
+          $ver = $m.Matches[0].Groups[1].Value
+          $tag = "v$ver"
+          git log -1 --pretty=%B | Out-File -Encoding utf8 notes.txt
+          $files = @("dist/PrintPilotMail-win64.zip", "dist/PrintPilotMail.exe", "dist/LizenzGenerator.exe")
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "PrintPilot Mail $ver" --notes-file notes.txt --latest
+          }

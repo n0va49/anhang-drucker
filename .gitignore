@@ -4,4 +4,5 @@ build/
 dist/
 __pycache__/
 *.spec
+!PrintPilotMail.spec
 kontakt.py

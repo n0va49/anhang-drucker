@@ -14,13 +14,12 @@ import socket
 import os
 import shutil
 import sys
-import threading
 import time
 import traceback
 from datetime import datetime
 from email.utils import parseaddr, parsedate_to_datetime
 
-from PySide6.QtCore import (QObject, QRunnable, QThreadPool, QTimer, Qt, QEventLoop,
+from PySide6.QtCore import (QObject, QRunnable, QThreadPool, QTimer, Qt,
                             QUrl, Signal, QRectF, QByteArray, QUrlQuery)
 from PySide6.QtGui import (QDesktopServices, QImage, QImageReader, QPainter, QAction,
                            QShortcut, QKeySequence, QTextDocument, QFont, QPageLayout,
@@ -30,7 +29,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
                                QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QHBoxLayout,
                                QHeaderView, QLabel, QLineEdit, QMainWindow,
-                               QMessageBox, QPushButton, QSpinBox, QProgressDialog,
+                               QMessageBox, QPushButton, QSpinBox,
                                QStatusBar, QTableWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget, QGroupBox, QSizePolicy,
                                QSystemTrayIcon, QMenu, QTextBrowser, QStyleFactory)
@@ -41,18 +40,16 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "2.7"
+APP_VERSION = "3.1"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
 COPYRIGHT_YEAR = 2026
 SUPPORT_EMAIL = ""
-MS_CLIENT_ID = ""  # Anwendungs-ID (Client-ID) der App-Registrierung im Microsoft-Entra-Portal
-try:  # wird beim Bauen aus den GitHub-Variablen SUPPORT_EMAIL, SHOP_URL und MS_CLIENT_ID erzeugt
+try:  # wird beim Bauen aus den GitHub-Variablen SUPPORT_EMAIL und SHOP_URL erzeugt
     import kontakt
     SUPPORT_EMAIL = getattr(kontakt, "SUPPORT_EMAIL", "") or SUPPORT_EMAIL
     SHOP_URL = getattr(kontakt, "SHOP_URL", "") or SHOP_URL
-    MS_CLIENT_ID = getattr(kontakt, "MS_CLIENT_ID", "") or MS_CLIENT_ID
 except ImportError:
     pass
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
@@ -94,7 +91,6 @@ def cache_dir():
 
 CREDENTIALS_FILE = lambda: os.path.join(data_dir(), "credentials.json")
 TOKEN_FILE = lambda: os.path.join(data_dir(), "token.json")
-MS_TOKEN_FILE = lambda: os.path.join(data_dir(), "microsoft_token.dat")
 STATE_FILE = lambda: os.path.join(data_dir(), "status.json")
 SETTINGS_FILE = lambda: os.path.join(data_dir(), "einstellungen.json")
 ACCOUNT_FILE = lambda: os.path.join(data_dir(), "konto.json")
@@ -305,14 +301,8 @@ def unprotect_secret(stored):
 # Name -> (Server, Port, Hinweis)
 # Name -> (Server, Port, Hinweis, Domains für die automatische Erkennung)
 # Port 993 = SSL/TLS, andere Ports (z. B. 143, 1143) = STARTTLS
-MS_PROVIDER = "Outlook.com / Hotmail / Microsoft 365"
-MS_IMAP_HOST = "outlook.office365.com"
-MS_AUTHORITY = "https://login.microsoftonline.com/common"
-MS_SCOPES = ["https://outlook.office.com/IMAP.AccessAsUser.All"]  # offline_access ergänzt MSAL selbst
-
 PROVIDERS = [
     ('Gmail / Google Workspace', 'imap.gmail.com', 993, 'Bei Gmail brauchen Sie ein App-Passwort (nicht Ihr normales Passwort): Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter. Das 16-stellige Passwort hier eintragen.', 'gmail.com googlemail.com'),
-    (MS_PROVIDER, MS_IMAP_HOST, 993, 'Anmeldung über Microsoft: Beim Speichern öffnet sich Ihr Browser, dort melden Sie sich bei Microsoft an. Kein Passwort nötig. Falls die Verbindung danach abgelehnt wird: In Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für Geräte und Apps erlauben.', 'outlook.com outlook.de outlook.at outlook.fr outlook.it outlook.es hotmail.com hotmail.de hotmail.fr hotmail.it hotmail.es hotmail.co.uk live.com live.de live.at live.fr live.it live.nl msn.com'),
     ('GMX', 'imap.gmx.net', 993, 'Bei GMX zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.', 'gmx.de gmx.net gmx.at gmx.ch'),
     ('WEB.DE', 'imap.web.de', 993, 'Bei WEB.DE zuerst im Webmail unter Einstellungen → POP3/IMAP Abruf den IMAP-Zugriff erlauben. Mit 2-Faktor-Schutz: ein Anwendungspasswort verwenden.', 'web.de'),
     ('T-Online / Telekom', 'secureimap.t-online.de', 993, 'Bei T-Online im E-Mail-Center ein eigenes „Passwort für E-Mail-Programme“ anlegen und hier eintragen.', 't-online.de magenta.de'),
@@ -423,65 +413,6 @@ def find_part(part, part_id):
     return part
 
 
-class MsAuth:
-    """Microsoft-Anmeldung (OAuth 2.0) für Outlook.com, Hotmail und Microsoft 365.
-    Die Anmeldedaten (Token) werden mit DPAPI verschlüsselt im Datenordner gespeichert."""
-
-    def __init__(self):
-        import msal
-        if not MS_CLIENT_ID:
-            raise RuntimeError(_("Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet."))
-        self.cache = msal.SerializableTokenCache()
-        try:
-            with open(MS_TOKEN_FILE(), "r", encoding="utf-8") as f:
-                self.cache.deserialize(unprotect_secret(f.read().strip()))
-        except (OSError, ValueError):
-            pass
-        self.app = msal.PublicClientApplication(MS_CLIENT_ID, authority=MS_AUTHORITY, token_cache=self.cache)
-
-    def _save(self):
-        if self.cache.has_state_changed:
-            with open(MS_TOKEN_FILE(), "w", encoding="utf-8") as f:
-                f.write(protect_secret(self.cache.serialize()))
-
-    def token(self, user="", interactive=False):
-        """Liefert (Konto, Zugriffstoken). Ohne interactive nur aus dem gespeicherten Token."""
-        accounts = self.app.get_accounts(username=user) if user else self.app.get_accounts()
-        result = None
-        if accounts:
-            result = self.app.acquire_token_silent(MS_SCOPES, account=accounts[0])
-        if not (result and "access_token" in result):
-            if not interactive:
-                raise RuntimeError(_("Die Microsoft-Anmeldung ist abgelaufen. Bitte unter „E-Mail-Konto einrichten …“ "
-                                     "erneut bei Microsoft anmelden."))
-            result = self.app.acquire_token_interactive(MS_SCOPES, login_hint=user or None,
-                                                        prompt="select_account", timeout=300)
-        if not result or "access_token" not in result:
-            err = (result or {}).get("error_description") or (result or {}).get("error") or "?"
-            raise RuntimeError(_("Anmeldung bei Microsoft fehlgeschlagen.") + "\n\n(" + str(err).splitlines()[0] + ")")
-        self._save()
-        name = (result.get("id_token_claims") or {}).get("preferred_username") or user
-        if not name:
-            acc = self.app.get_accounts()
-            name = acc[0].get("username") if acc else ""
-        return name, result["access_token"]
-
-    @staticmethod
-    def forget():
-        try:
-            os.remove(MS_TOKEN_FILE())
-        except OSError:
-            pass
-
-
-def xoauth2(user, token):
-    return f"user={user}\x01auth=Bearer {token}\x01\x01".encode()
-
-
-def imap_ready(acc):
-    return acc.get("mode") == "imap" and bool(acc.get("password") or acc.get("auth") == "microsoft")
-
-
 class ImapMail:
     kind = "imap"
 
@@ -503,13 +434,11 @@ class ImapMail:
         acc = self.account()
         if acc.get("mode") != "imap" or not acc.get("host"):
             raise RuntimeError(_("Kein E-Mail-Konto eingerichtet."))
-        ms = acc.get("auth") == "microsoft"
         self.connect(acc["host"], int(acc.get("port") or 993), acc["user"],
-                     None if ms else unprotect_secret(acc.get("password")), acc.get("folder") or "INBOX",
-                     oauth=ms)
+                     unprotect_secret(acc.get("password")), acc.get("folder") or "INBOX")
         return self.email
 
-    def connect(self, host, port, user, password, folder, oauth=False):
+    def connect(self, host, port, user, password, folder):
         self.close()
         try:
             if int(port) == 993:
@@ -524,34 +453,13 @@ class ImapMail:
                 conn.starttls(ssl_context=ctx)
         except (socket.gaierror, OSError, imaplib.IMAP4.error) as e:
             raise RuntimeError(_("Server {server} nicht erreichbar ({fehler}).").format(server=f"{host}:{port}", fehler=e))
-        if oauth:
-            try:
-                user, token = MsAuth().token(user)
-                conn.authenticate("XOAUTH2", lambda _c: xoauth2(user, token))
-            except imaplib.IMAP4.error as e:
-                try:
-                    conn.shutdown()
-                except Exception:
-                    pass
-                raise RuntimeError(
-                    _("Microsoft hat die Anmeldung angenommen, aber der IMAP-Zugriff wurde abgelehnt. Bitte in "
-                      "Outlook im Web unter Einstellungen → E-Mail → Weiterleitung und IMAP den IMAP-Zugriff für "
-                      "Geräte und Apps erlauben und es erneut versuchen.") + "\n\n(Server: "
-                    + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
-            except Exception:
-                try:
-                    conn.shutdown()
-                except Exception:
-                    pass
-                raise
-        else:
-            try:
-                conn.login(user, password)
-            except imaplib.IMAP4.error as e:
-                raise RuntimeError(
-                    _("Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
-                      "und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.") + "\n\n(Server: "
-                    + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
+        try:
+            conn.login(user, password)
+        except imaplib.IMAP4.error as e:
+            raise RuntimeError(
+                _("Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
+                  "und aktivem 2-Faktor-Schutz brauchen Sie ein App-Passwort.") + "\n\n(Server: "
+                + (e.args[0].decode(errors="replace") if e.args and isinstance(e.args[0], bytes) else str(e)) + ")")
         typ, data = conn.select(_imap_quote(folder), readonly=True)
         if typ != "OK":
             conn.logout()
@@ -559,7 +467,7 @@ class ImapMail:
         typ, data = conn.response("UIDVALIDITY")
         self.uidvalidity = (data[0].decode() if data and data[0] else "0")
         self.conn, self.email, self.folder = conn, user, folder
-        self.login_data = (host, port, user, password, folder, oauth)
+        self.login_data = (host, port, user, password, folder)
 
     def close(self):
         if self.conn is not None:
@@ -574,8 +482,6 @@ class ImapMail:
         self.email = None
         acc = self.account()
         acc.pop("password", None)
-        if acc.pop("auth", None) == "microsoft":
-            MsAuth.forget()
         save_json(ACCOUNT_FILE(), acc)
 
     def _cmd(self, fn, *args):
@@ -1526,19 +1432,11 @@ class AccountDialog(QDialog):
     def is_api(self):
         return self.cmb.currentIndex() == len(PROVIDERS)
 
-    def is_ms(self):
-        return not self.is_api() and PROVIDERS[self.cmb.currentIndex()][0] == MS_PROVIDER
-
     def on_provider(self, *_a, keep=False):
         api = self.is_api()
         for w in (self.ed_user, self.ed_pw, self.ed_host, self.sp_port, self.ed_folder):
             w.setVisible(not api)
             self.form.labelForField(w).setVisible(not api)
-        ms = self.is_ms()
-        self.ed_pw.setVisible(not api and not ms)
-        self.form.labelForField(self.ed_pw).setVisible(not api and not ms)
-        self.btn_test.setText(_("Bei Microsoft anmelden und speichern") if ms
-                              else _("Verbindung prüfen und speichern"))
         self.btn_cred.setVisible(api)
         if api:
             self.hint.setText(_("Für Fortgeschrittene: Sie brauchen ein eigenes Google-Cloud-Projekt mit aktivierter "
@@ -1580,9 +1478,6 @@ class AccountDialog(QDialog):
             self.result_account = acc
             self.accept()
             return
-        if self.is_ms():
-            self.save_microsoft()
-            return
         old = load_json(ACCOUNT_FILE(), {})
         user = self.ed_user.text().strip()
         host = self.ed_host.text().strip()
@@ -1605,48 +1500,6 @@ class AccountDialog(QDialog):
         QApplication.restoreOverrideCursor()
         acc = {"mode": "imap", "host": host, "port": self.sp_port.value(), "user": user,
                "folder": folder, "password": protect_secret(pw)}
-        save_json(ACCOUNT_FILE(), acc)
-        self.result_account = acc
-        self.accept()
-
-    def save_microsoft(self):
-        if not MS_CLIENT_ID:
-            QMessageBox.warning(self, APP_NAME, _("Die Microsoft-Anmeldung ist in dieser Version nicht eingerichtet."))
-            return
-        user = self.ed_user.text().strip()
-        host = self.ed_host.text().strip() or MS_IMAP_HOST
-        port = self.sp_port.value()
-        folder = self.ed_folder.text().strip() or "INBOX"
-        box = {}
-
-        def work():
-            try:
-                name, _tok = MsAuth().token(user, interactive=True)
-                m = ImapMail()
-                m.connect(host, port, name, None, folder, oauth=True)
-                box["user"] = m.email
-                m.close()
-            except Exception as e:  # noqa: BLE001
-                box["error"] = str(e) or e.__class__.__name__
-
-        info = QProgressDialog(_("Ihr Browser wurde geöffnet. Bitte dort bei Microsoft anmelden und den Zugriff "
-                                 "erlauben. Dieses Fenster schließt sich danach von selbst."), "", 0, 0, self)
-        info.setWindowTitle(APP_NAME)
-        info.setCancelButton(None)
-        info.setWindowModality(Qt.WindowModal)
-        info.setMinimumDuration(0)
-        th = threading.Thread(target=work, daemon=True)
-        th.start()
-        info.show()
-        while th.is_alive():
-            QApplication.processEvents(QEventLoop.AllEvents, 100)
-            th.join(0.05)
-        info.close()
-        if "error" in box:
-            QMessageBox.warning(self, APP_NAME, box["error"])
-            return
-        acc = {"mode": "imap", "auth": "microsoft", "host": host, "port": port,
-               "user": box.get("user") or user, "folder": folder}
         save_json(ACCOUNT_FILE(), acc)
         self.result_account = acc
         self.accept()
@@ -2093,7 +1946,7 @@ class MainWindow(QMainWindow):
                             self.after_login, lambda m: (self.status(_("Bitte anmelden.")), self.update_buttons()))
             else:
                 self.status(_("Bitte anmelden."))
-        elif imap_ready(acc):
+        elif acc.get("mode") == "imap" and acc.get("password"):
             self.status(_("Verbinde mit {server} …").format(server=acc.get('host')))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login,
                         lambda m: (self.status(_("Anmeldung fehlgeschlagen:") + " " + m.splitlines()[0]),
@@ -2126,7 +1979,7 @@ class MainWindow(QMainWindow):
 
     def on_login(self):
         acc = load_json(ACCOUNT_FILE(), {})
-        if imap_ready(acc):
+        if acc.get("mode") == "imap" and acc.get("password"):
             self.status(_("Verbinde mit {server} …").format(server=acc.get('host')))
             self.run_bg(lambda progress: self.gmail.login(interactive=False), self.after_login)
             return
@@ -2563,6 +2416,2371 @@ def main():
     if not ("--minimiert" in sys.argv and w.tray):
         w.show()
     sys.exit(app.exec())
+
+
+# ===========================================================================
+# Erweiterung 2.7 Druck: keine ausgelassenen Seiten, beidseitiger Druck
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 2.7 – Korrekturen
+#  * Druck: keine ausgelassenen Seiten mehr bei vielen Anhängen
+#      - jeder Anhang bekommt einen eigenen, frischen QPrinter (kein Wiederverwenden)
+#      - Ausrichtung wird nicht mehr mitten im Druckauftrag umgeschaltet;
+#        Querformat-Seiten werden stattdessen gedreht aufs Blatt gelegt
+#      - große Seitenbilder werden in Streifen an den Drucker geschickt
+#      - Schwarzweiß wird als Graustufenbild gesendet (1/3 der Datenmenge)
+#      - newPage()/end() werden geprüft, Seitenzahl wird kontrolliert
+#      - Anhänge werden atomar zwischengespeichert, kaputte Cache-Dateien neu geladen
+#  * Neues Kästchen „Beidseitig drucken“ (Standard: aus = jede Seite auf ein Blatt)
+# ---------------------------------------------------------------------------
+
+
+from PySide6.QtCore import QThread as _QThread
+from PySide6.QtGui import QTransform as _QTransform
+
+_NEW_TR = {
+    'Beidseitig drucken': {
+        'en': 'Double-sided', 'fr': 'Recto verso', 'es': 'Doble cara',
+        'it': 'Fronte/retro', 'pt': 'Frente e verso', 'nl': 'Dubbelzijdig',
+        'pl': 'Dwustronnie', 'ru': 'Двусторонняя печать', 'tr': 'Çift taraflı'},
+    'Aus: jede Seite wird auf ein eigenes Blatt gedruckt.\nAn: Vorder- und Rückseite werden bedruckt (falls der Drucker das kann).': {
+        'en': 'Off: every page is printed on its own sheet.\nOn: both sides of the sheet are printed (if the printer supports it).',
+        'fr': 'Désactivé : chaque page est imprimée sur une feuille.\nActivé : recto et verso sont imprimés (si l’imprimante le permet).',
+        'es': 'Desactivado: cada página se imprime en una hoja.\nActivado: se imprimen ambas caras (si la impresora lo permite).',
+        'it': 'Disattivato: ogni pagina su un foglio proprio.\nAttivato: stampa su entrambi i lati (se la stampante lo supporta).',
+        'pt': 'Desligado: cada página numa folha própria.\nLigado: imprime frente e verso (se a impressora suportar).',
+        'nl': 'Uit: elke pagina op een eigen vel.\nAan: voor- en achterkant worden bedrukt (als de printer dat kan).',
+        'pl': 'Wył.: każda strona na osobnym arkuszu.\nWł.: druk na obu stronach (jeśli drukarka to obsługuje).',
+        'ru': 'Выкл.: каждая страница на отдельном листе.\nВкл.: печать с двух сторон (если принтер поддерживает).',
+        'tr': 'Kapalı: her sayfa ayrı bir sayfaya yazdırılır.\nAçık: kağıdın iki yüzü de yazdırılır (yazıcı destekliyorsa).'},
+    'Seite {n} konnte nicht an den Drucker übergeben werden.': {
+        'en': 'Page {n} could not be sent to the printer.'},
+    'Druckauftrag konnte nicht abgeschlossen werden.': {
+        'en': 'The print job could not be completed.'},
+    'PDF ist leer oder beschädigt: {datei}': {
+        'en': 'PDF is empty or damaged: {datei}'},
+}
+try:
+    for _de, _tr in _NEW_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {})[_de] = _txt
+except Exception:
+    pass
+
+_BAND_ROWS = 512          # Bildstreifen-Höhe für den Drucker
+_MAX_DPI = 300
+
+
+def _page_px(printer):
+    r = printer.pageRect(QPrinter.DevicePixel)
+    return r.width(), r.height()
+
+
+def _needs_rotation(printer, w, h, auto_rotate):
+    """True, wenn das Seitenformat (hoch/quer) nicht zum Blatt passt."""
+    if not auto_rotate or w <= 0 or h <= 0:
+        return False
+    pw, ph = _page_px(printer)
+    page_landscape = pw > ph * 1.05
+    src_landscape = w > h * 1.05
+    src_portrait = h > w * 1.05
+    return (src_landscape and not page_landscape) or (src_portrait and page_landscape)
+
+
+def _draw_image_fit(painter, printer, img):
+    """Bild zentriert, seitenfüllend, in Streifen zeichnen (robuster bei großen Bildern)."""
+    pw, ph = _page_px(printer)
+    iw, ih = img.width(), img.height()
+    if iw <= 0 or ih <= 0:
+        return
+    scale = min(pw / iw, ph / ih)
+    w = iw * scale
+    h = ih * scale
+    x = (pw - w) / 2.0
+    y = (ph - h) / 2.0
+    row = 0
+    while row < ih:
+        rows = min(_BAND_ROWS, ih - row)
+        y0 = round(y + row * scale)
+        y1 = round(y + (row + rows) * scale)
+        if y1 > y0:
+            painter.drawImage(QRectF(x, y0, w, y1 - y0), img, QRectF(0, row, iw, rows))
+        row += rows
+
+
+def _render_pdf_page(page, printer, rotate, grayscale):
+    w_pt, h_pt = page.get_size()
+    pw, ph = _page_px(printer)
+    if rotate:
+        pw, ph = ph, pw
+    res = max(printer.resolution(), 72)
+    dpi = min(res, _MAX_DPI)
+    # nur so viele Pixel wie auf dem Blatt gebraucht werden (spart Speicher im Spooler)
+    fit_dev = min(pw / w_pt, ph / h_pt)          # Gerätepixel pro Punkt
+    scale = fit_dev * dpi / res
+    scale = max(0.5, min(scale, _MAX_DPI / 72.0))
+    bitmap = page.render(scale=scale, draw_annots=True, may_draw_forms=True,
+                         grayscale=bool(grayscale))
+    pil = bitmap.to_pil()
+    if grayscale:
+        pil = pil.convert('L')
+        data = pil.tobytes('raw', 'L')
+        qimg = QImage(data, pil.width, pil.height, pil.width, QImage.Format_Grayscale8).copy()
+    else:
+        pil = pil.convert('RGB')
+        data = pil.tobytes('raw', 'RGB')
+        qimg = QImage(data, pil.width, pil.height, pil.width * 3, QImage.Format_RGB888).copy()
+    del pil, data, bitmap
+    return qimg
+
+
+def _read_image(path, grayscale):
+    reader = QImageReader(path)
+    reader.setAutoTransform(True)
+    try:
+        QImageReader.setAllocationLimit(2048)
+    except Exception:
+        pass
+    img = reader.read()
+    if img.isNull():
+        raise RuntimeError(_('Bild konnte nicht gelesen werden: {datei}').format(datei=os.path.basename(path)))
+    if grayscale:
+        img = img.convertToFormat(QImage.Format_Grayscale8)
+    return img
+
+
+def print_files(printer, files, auto_rotate=True, grayscale=False):
+    """files: Liste von (pfad, typ). Druckt alle in einem Druckauftrag.
+    Gibt die Anzahl der gedruckten Seiten zurück."""
+    import pypdfium2 as pdfium
+    if len(files) == 1 and files[0][1] == 'MAIL':
+        print_mail_html(printer, files[0][0], grayscale)
+        return 1
+
+    # Ausrichtung einmal vor dem Start festlegen, danach nicht mehr ändern
+    if auto_rotate:
+        printer.setPageOrientation(QPageLayout.Portrait)
+
+    painter = QPainter()
+    started = False
+    printed = 0
+
+    def next_page():
+        nonlocal started
+        if not started:
+            if not painter.begin(printer):
+                raise RuntimeError(_('Drucker konnte nicht gestartet werden.'))
+            started = True
+        else:
+            if not printer.newPage():
+                raise RuntimeError(_('Seite {n} konnte nicht an den Drucker übergeben werden.').format(n=printed + 1))
+
+    def draw(img, rotate):
+        if rotate:
+            img = img.transformed(_QTransform().rotate(-90))
+        _draw_image_fit(painter, printer, img)
+
+    try:
+        for path, ftype in files:
+            if ftype == 'PDF':
+                pdf = pdfium.PdfDocument(path)
+                try:
+                    n = len(pdf)
+                    if n <= 0:
+                        raise RuntimeError(_('PDF ist leer oder beschädigt: {datei}').format(datei=os.path.basename(path)))
+                    for i in range(n):
+                        page = pdf[i]
+                        try:
+                            w_pt, h_pt = page.get_size()
+                            rotate = _needs_rotation(printer, w_pt, h_pt, auto_rotate)
+                            qimg = _render_pdf_page(page, printer, rotate, grayscale)
+                        finally:
+                            page.close()
+                        next_page()
+                        draw(qimg, rotate)
+                        del qimg
+                        printed += 1
+                finally:
+                    pdf.close()
+            else:
+                img = _read_image(path, grayscale)
+                rotate = _needs_rotation(printer, img.width(), img.height(), auto_rotate)
+                next_page()
+                draw(img, rotate)
+                del img
+                printed += 1
+    except BaseException:
+        if started:
+            try:
+                painter.end()
+            except Exception:
+                pass
+        raise
+    if started and not painter.end():
+        raise RuntimeError(_('Druckauftrag konnte nicht abgeschlossen werden.'))
+    return printed
+
+
+# ---------------------------------------------------------------- Cache ----
+
+def _pdf_ok(path):
+    try:
+        import pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(path)
+        try:
+            return len(pdf) > 0
+        finally:
+            pdf.close()
+    except Exception:
+        return False
+
+
+def _image_ok(path):
+    try:
+        return QImageReader(path).canRead()
+    except Exception:
+        return False
+
+
+def _cache_ok(path, ftype):
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        return False
+    if ftype == 'PDF':
+        return _pdf_ok(path)
+    if ftype in ('JPEG', 'PNG'):
+        return _image_ok(path)
+    return True
+
+
+def _write_atomic(path, data):
+    tmp = path + '.part'
+    with open(tmp, 'wb') as f:
+        f.write(data)
+        f.flush()
+        try:
+            os.fsync(f.fileno())
+        except Exception:
+            pass
+    os.replace(tmp, path)
+
+
+def _fetch_files(self, items, progress):
+    paths = []
+    total = len(items)
+    for i, a in enumerate(items, 1):
+        if a.get('kind') == 'mail':
+            folder = os.path.join(cache_dir(), a['msg_id'], 'email')
+            p = os.path.join(folder, 'email.html')
+            if not os.path.exists(p):
+                if not self.gmail.connected:
+                    raise RuntimeError(_('Bitte zuerst anmelden.'))
+                progress(_('Lade E-Mail') + f' {i}/{total}: {a["subject"]}')
+                m = self.gmail.get_message(a['msg_id'])
+                build_mail_html(m, folder, lambda att_id, a=a: self.gmail.download_attachment(a['msg_id'], att_id))
+            paths.append((p, 'MAIL'))
+            continue
+
+        p = self.local_path(a)
+        ftype = a['type']
+        if not _cache_ok(p, ftype):
+            progress(_('Lade Anhang') + f' {i}/{total}: {a["filename"]}')
+            data = None
+            for attempt in range(3):
+                if a.get('att_id'):
+                    if not self.gmail.connected:
+                        raise RuntimeError(_('Bitte zuerst anmelden.'))
+                    try:
+                        data = self.gmail.download_attachment(a['msg_id'], a['att_id'])
+                    except Exception:
+                        m = self.gmail.get_message(a['msg_id'])
+                        fresh = [x for x in extract_attachments(m) if x['key'] == a['key']]
+                        if not fresh or not fresh[0].get('att_id'):
+                            raise
+                        data = self.gmail.download_attachment(a['msg_id'], fresh[0]['att_id'])
+                else:
+                    data = base64.urlsafe_b64decode((a.get('inline_data') or '').encode('ascii'))
+                _write_atomic(p, data or b'')
+                if _cache_ok(p, ftype):
+                    break
+                # Inhalt unvollständig: Nachricht neu vom Server holen
+                try:
+                    cache = getattr(self.gmail, '_cache', None)
+                    if hasattr(cache, 'clear'):
+                        cache.clear()
+                except Exception:
+                    pass
+                if not a.get('att_id'):
+                    break
+                _QThread.msleep(400)
+        paths.append((p, ftype))
+    return paths
+
+
+MainWindow.fetch_files = _fetch_files
+
+
+# ------------------------------------------------------------ Hauptfenster --
+
+_orig_init = MainWindow.__init__
+
+
+def _init(self, *args, **kwargs):
+    _orig_init(self, *args, **kwargs)
+    try:
+        self.cb_duplex = QCheckBox(_('Beidseitig drucken'))
+        self.cb_duplex.setToolTip(_('Aus: jede Seite wird auf ein eigenes Blatt gedruckt.\nAn: Vorder- und Rückseite werden bedruckt (falls der Drucker das kann).'))
+        self.cb_duplex.setChecked(bool(self.settings.get('duplex', False)))
+        lay = self.cb_dialog.parentWidget().layout()
+        idx = lay.indexOf(self.cb_dialog)
+        if idx < 0:
+            lay.addWidget(self.cb_duplex)
+        else:
+            lay.insertWidget(idx, self.cb_duplex)
+        self.cb_duplex.toggled.connect(lambda _v: self.save_settings())
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init
+
+_orig_save_settings = MainWindow.save_settings
+
+
+def _save_settings(self, *args, **kwargs):
+    cb = getattr(self, 'cb_duplex', None)
+    if cb is not None:
+        self.settings['duplex'] = cb.isChecked()
+    return _orig_save_settings(self, *args, **kwargs)
+
+
+MainWindow.save_settings = _save_settings
+
+
+def _duplex_mode(self):
+    cb = getattr(self, 'cb_duplex', None)
+    return QPrinter.DuplexLongSide if (cb is not None and cb.isChecked()) else QPrinter.DuplexNone
+
+
+def _new_printer(self, template=None):
+    """Frischer QPrinter je Druckauftrag (mit den Einstellungen aus der Leiste
+    bzw. aus dem Druckdialog)."""
+    printer = QPrinter(QPrinter.HighResolution)
+    if template is not None:
+        printer.setPrinterName(template.printerName())
+        printer.setCopyCount(template.copyCount())
+        printer.setCollateCopies(template.collateCopies())
+        printer.setColorMode(template.colorMode())
+        printer.setDuplex(template.duplex())
+        printer.setPageLayout(template.pageLayout())
+    else:
+        name = self.cmb_printer.currentText()
+        if name in QPrinterInfo.availablePrinterNames():
+            printer.setPrinterName(name)
+        printer.setCopyCount(self.sp_copies.value())
+        grayscale = self.cmb_color.currentIndex() == 0
+        printer.setColorMode(QPrinter.GrayScale if grayscale else QPrinter.Color)
+        printer.setDuplex(_duplex_mode(self))
+    printer.setFullPage(False)
+    return printer
+
+
+def _on_print(self):
+    if not self.check_license():
+        return
+    items = self.target_items()
+    if not items:
+        QMessageBox.information(self, APP_NAME, _('Bitte zuerst Anhänge anhaken (oder Zeilen markieren).'))
+        return
+    self.save_settings()
+
+    def done(paths):
+        template = None
+        if self.cb_dialog.isChecked():
+            template = _new_printer(self)
+            dlg = QPrintDialog(template, self)
+            dlg.setWindowTitle(_('{n} Anhang/Anhänge drucken').format(n=len(paths)))
+            if dlg.exec() != QPrintDialog.Accepted:
+                self.status(_('Drucken abgebrochen.'))
+                return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        ok = 0
+        errors = []
+        printer_name = ''
+        try:
+            for (p, t), a in zip(paths, items):
+                self.status(_('Drucke {datei} …').format(datei=a['filename']))
+                QApplication.processEvents()
+                try:
+                    printer = _new_printer(self, template)
+                    printer_name = printer.printerName()
+                    printer.setDocName(a['filename'])
+                    print_files(printer, [(p, t)],
+                                grayscale=printer.colorMode() == QPrinter.GrayScale)
+                    del printer
+                    self.state['printed'][a['key']] = datetime.now().strftime('%d.%m.%Y %H:%M')
+                    ok += 1
+                except Exception as e:
+                    traceback.print_exc()
+                    errors.append(f"{a['filename']}: {e}")
+                # dem Windows-Spooler kurz Zeit geben, den Auftrag zu übernehmen
+                QApplication.processEvents()
+                _QThread.msleep(150)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.save_state()
+        self.check_all(False)
+        self.refresh_table()
+        try:
+            _drop_mail_cache(self)
+            QTimer.singleShot(500, _trim_memory)
+        except Exception:
+            pass
+        self.status(_('{n} Anhang/Anhänge an „{drucker}“ gesendet.').format(n=ok, drucker=printer_name))
+        if errors:
+            QMessageBox.warning(self, APP_NAME, _('Einige Dateien konnten nicht gedruckt werden:') + '\n\n' + '\n'.join(errors))
+
+    self.run_bg(lambda progress: self.fetch_files(items, progress), done)
+
+
+MainWindow.on_print = _on_print
+
+
+# ===========================================================================
+# Erweiterung 2.8 Ressourcen-Optimierung
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 2.8 – Ressourcen-Optimierung für Windows
+#  * im Hintergrund (Fenster versteckt/minimiert, Autostart im Tray):
+#      niedrigere Prozesspriorität, Windows-Effizienzmodus (EcoQoS),
+#      Arbeitsspeicher wird an Windows zurückgegeben
+#  * Tabelle wird im Hintergrund nicht jede Minute neu aufgebaut,
+#    sondern erst beim Öffnen des Fensters
+#  * Einstellungen/Status werden nur geschrieben, wenn sich etwas geändert hat
+#  * höchstens 3 komplette E-Mails im Speicher (vorher bis zu 20)
+# ---------------------------------------------------------------------------
+
+
+import gc as _gc
+
+_IS_WIN = sys.platform == 'win32'
+
+
+def _win_background(on):
+    """Prozess im Hintergrund sparsam laufen lassen (nur Windows)."""
+    if not _IS_WIN:
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        h = k32.GetCurrentProcess()
+        k32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k32.SetPriorityClass(h, 0x00004000 if on else 0x00000020)   # BELOW_NORMAL / NORMAL
+
+        class _PPTS(ctypes.Structure):
+            _fields_ = [('Version', wintypes.ULONG), ('ControlMask', wintypes.ULONG),
+                        ('StateMask', wintypes.ULONG)]
+        # ProcessPowerThrottling (4), EXECUTION_SPEED (1) -> EcoQoS (Windows 10 1709+/11)
+        st = _PPTS(1, 0x1, 0x1 if on else 0x0)
+        try:
+            k32.SetProcessInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+            k32.SetProcessInformation(h, 4, ctypes.byref(st), ctypes.sizeof(st))
+        except Exception:
+            pass
+        if on:
+            _gc.collect()
+            k32.SetProcessWorkingSetSize.argtypes = [wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t]
+            k32.SetProcessWorkingSetSize(h, ctypes.c_size_t(-1).value, ctypes.c_size_t(-1).value)
+    except Exception:
+        pass
+
+
+def _trim_memory():
+    _gc.collect()
+    if _IS_WIN:
+        try:
+            import ctypes
+            from ctypes import wintypes
+            k32 = ctypes.WinDLL('kernel32')
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            k32.SetProcessWorkingSetSize.argtypes = [wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t]
+            k32.SetProcessWorkingSetSize(k32.GetCurrentProcess(), ctypes.c_size_t(-1).value, ctypes.c_size_t(-1).value)
+        except Exception:
+            pass
+
+
+# ---- Dateien nur schreiben, wenn sich der Inhalt geändert hat --------------
+_orig_save_json = save_json
+_json_written = {}
+
+
+def save_json(path, data):
+    try:
+        txt = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
+    except Exception:
+        return _orig_save_json(path, data)
+    if _json_written.get(path) == txt and os.path.exists(path):
+        return None
+    res = _orig_save_json(path, data)
+    _json_written[path] = txt
+    return res
+
+
+# ---- E-Mail-Zwischenspeicher klein halten ----------------------------------
+_MAIL_CACHE_MAX = 3
+_orig_imap_fetch = ImapMail._fetch
+
+
+def _imap_fetch(self, uid):
+    res = _orig_imap_fetch(self, uid)
+    cache = getattr(self, '_cache', None)
+    if isinstance(cache, dict):
+        while len(cache) > _MAIL_CACHE_MAX:
+            cache.pop(next(iter(cache)))
+    return res
+
+
+ImapMail._fetch = _imap_fetch
+
+_orig_imap_get_messages = ImapMail.get_messages
+
+
+def _imap_get_messages(self, *args, **kwargs):
+    try:
+        return _orig_imap_get_messages(self, *args, **kwargs)
+    finally:
+        cache = getattr(self, '_cache', None)
+        if isinstance(cache, dict):
+            cache.clear()
+
+
+ImapMail.get_messages = _imap_get_messages
+
+
+def _drop_mail_cache(win):
+    cache = getattr(getattr(win, 'gmail', None), '_cache', None)
+    if isinstance(cache, dict):
+        cache.clear()
+
+
+# ---- Hauptfenster: Hintergrundmodus ----------------------------------------
+_orig_refresh_table = MainWindow.refresh_table
+
+
+def _refresh_table(self, *args, **kwargs):
+    if getattr(self, '_ppm_background', False) and not getattr(self, '_ppm_force_table', False):
+        self._ppm_table_dirty = True
+        return None
+    self._ppm_table_dirty = False
+    return _orig_refresh_table(self, *args, **kwargs)
+
+
+MainWindow.refresh_table = _refresh_table
+
+
+def _set_background(self, on):
+    on = bool(on)
+    if getattr(self, '_ppm_background', None) == on:
+        return
+    self._ppm_background = on
+    if not on and getattr(self, '_ppm_table_dirty', False):
+        self.refresh_table()
+    _win_background(on)
+
+
+def _is_background(self):
+    return (not self.isVisible()) or self.isMinimized()
+
+
+def _showEvent(self, event):
+    QMainWindow.showEvent(self, event)
+    _set_background(self, _is_background(self))
+
+
+def _hideEvent(self, event):
+    QMainWindow.hideEvent(self, event)
+    _set_background(self, True)
+
+
+def _changeEvent(self, event):
+    QMainWindow.changeEvent(self, event)
+    try:
+        from PySide6.QtCore import QEvent
+        if event.type() == QEvent.WindowStateChange:
+            QTimer.singleShot(0, lambda: _set_background(self, _is_background(self)))
+    except Exception:
+        pass
+
+
+MainWindow.showEvent = _showEvent
+MainWindow.hideEvent = _hideEvent
+MainWindow.changeEvent = _changeEvent
+
+_orig_init_28 = MainWindow.__init__
+
+
+def _init_28(self, *args, **kwargs):
+    self._ppm_background = False
+    self._ppm_table_dirty = False
+    _orig_init_28(self, *args, **kwargs)
+    # Autostart im Tray: Fenster wird nie gezeigt -> nach dem Start sparsam laufen
+    QTimer.singleShot(4000, lambda: _set_background(self, _is_background(self)) if _is_background(self) else None)
+
+
+MainWindow.__init__ = _init_28
+
+
+# ===========================================================================
+# Erweiterung 2.9 Microsoft-Konten
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 2.9 – Microsoft-Konten (Outlook.com, Hotmail, Live, MSN,
+# Microsoft 365 / Exchange Online) über IMAP mit Microsoft-Anmeldung (OAuth 2.0)
+#  * Anmeldung im Browser bei Microsoft, kein Passwort im Programm
+#  * Zugriff nur lesend über IMAP (wie bei den anderen Anbietern)
+#  * Refresh-Token wird mit Windows-Verschlüsselung (DPAPI) gespeichert
+# ---------------------------------------------------------------------------
+
+
+from PySide6.QtWidgets import QProgressDialog
+import threading as _threading
+import secrets as _secrets
+import hashlib as _hashlib
+import urllib.parse as _urlparse
+import urllib.request as _urlrequest
+import urllib.error as _urlerror
+
+# Anwendungs-ID (Client-ID) aus der eigenen App-Registrierung bei Microsoft Entra.
+# Kann auch über die Datei „ms_client_id.txt“ neben der exe oder im Datenordner
+# gesetzt werden.
+MS_CLIENT_ID = 'c9e9c639-a628-491e-8fe0-021666fae4f9'
+MS_AUTHORITY = 'https://login.microsoftonline.com/common/oauth2/v2.0'
+MS_IMAP_HOST = 'outlook.office365.com'
+MS_IMAP_PORT = 993
+MS_SCOPES = 'offline_access openid email profile https://outlook.office.com/IMAP.AccessAsUser.All'
+MS_SENTINEL = 'msoauth:'
+MS_LOGIN_TIMEOUT = 300
+MS_LABEL = 'Microsoft: Outlook.com / Hotmail / Microsoft 365'
+MS_DOMAINS = set('outlook.com outlook.de outlook.at outlook.fr outlook.it outlook.es '
+                 'hotmail.com hotmail.de hotmail.fr hotmail.it hotmail.es hotmail.co.uk '
+                 'live.com live.de live.at live.fr live.it live.nl msn.com passport.com'.split())
+
+_MS_TR = {
+    MS_LABEL: {'en': 'Microsoft: Outlook.com / Hotmail / Microsoft 365'},
+    'Klicken Sie auf „Verbindung prüfen und speichern“. Danach öffnet sich der Browser mit der Anmeldeseite von Microsoft. Dort melden Sie sich an und erlauben PrintPilot den Lesezugriff auf das Postfach. Ein Passwort wird im Programm nicht gespeichert.\n\nFirmenkonten (Microsoft 365): Je nach Einstellung Ihrer Firma muss die IT einmalig zustimmen. IMAP muss für das Postfach erlaubt sein.': {
+        'en': 'Click “Test connection and save”. Your browser will open Microsoft’s sign-in page. Sign in there and allow PrintPilot to read your mailbox. No password is stored in the program.\n\nWork accounts (Microsoft 365): depending on your company’s settings, your IT may need to approve once. IMAP must be allowed for the mailbox.'},
+    'Bitte im Browser bei Microsoft anmelden …': {'en': 'Please sign in to Microsoft in your browser …'},
+    'Anmeldung abgebrochen.': {'en': 'Sign-in cancelled.'},
+    'Die Microsoft-Anmeldung ist in dieser Version noch nicht eingerichtet (Client-ID fehlt).': {
+        'en': 'Microsoft sign-in is not set up in this version (client ID missing).'},
+    'Die Microsoft-Anmeldung ist abgelaufen oder wurde widerrufen. Bitte unter „Konto“ neu anmelden.': {
+        'en': 'The Microsoft sign-in has expired or was revoked. Please sign in again under “Account”.'},
+    'Ihre Firma verlangt, dass ein Administrator PrintPilot einmalig freigibt. Bitte geben Sie Ihrer IT diesen Link:': {
+        'en': 'Your organization requires an administrator to approve PrintPilot once. Please give your IT this link:'},
+    'Microsoft hat die IMAP-Anmeldung abgelehnt. Prüfen Sie, ob IMAP für dieses Postfach erlaubt ist (Outlook.com: Einstellungen → E-Mail → Weiterleitung und IMAP; Microsoft 365: Ihre IT).': {
+        'en': 'Microsoft rejected the IMAP sign-in. Check that IMAP is allowed for this mailbox (Outlook.com: Settings → Mail → Forwarding and IMAP; Microsoft 365: your IT).'},
+    'Anmeldung erfolgreich': {'en': 'Signed in'},
+    'Sie können dieses Fenster schließen und zu PrintPilot zurückkehren.': {
+        'en': 'You can close this window and return to PrintPilot.'},
+    'Anmeldung fehlgeschlagen': {'en': 'Sign-in failed'},
+    'Keine Antwort von Microsoft innerhalb von 5 Minuten.': {'en': 'No response from Microsoft within 5 minutes.'},
+    'Microsoft-Anmeldung fehlgeschlagen: {fehler}': {'en': 'Microsoft sign-in failed: {fehler}'},
+}
+try:
+    for _de, _tr in _MS_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {})[_de] = _txt
+except Exception:
+    pass
+
+# Hinweis beim „Anderen Anbieter“ korrigieren (Outlook geht jetzt über Microsoft)
+try:
+    for _i, _p in enumerate(PROVIDERS):
+        if 'Outlook.com/Hotmail' in _p[3]:
+            PROVIDERS[_i] = (_p[0], _p[1], _p[2],
+                             'Server und Port finden Sie in der Hilfe Ihres E-Mail-Anbieters (Stichwort „IMAP-Server“). '
+                             'Für Outlook.com, Hotmail und Microsoft 365 bitte oben „Microsoft“ wählen.', _p[4])
+except Exception:
+    pass
+
+
+class MsAuthError(RuntimeError):
+    pass
+
+
+def ms_client_id():
+    if MS_CLIENT_ID:
+        return MS_CLIENT_ID
+    for d in (app_dir, data_dir):
+        try:
+            p = os.path.join(d(), 'ms_client_id.txt')
+            if os.path.exists(p):
+                v = open(p, encoding='utf-8').read().strip()
+                if v:
+                    return v
+        except Exception:
+            pass
+    return ''
+
+
+def _ms_post(url, fields):
+    data = _urlparse.urlencode(fields).encode('ascii')
+    req = _urlrequest.Request(url, data=data, headers={
+        'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json'})
+    try:
+        with _urlrequest.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode('utf-8'))
+    except _urlerror.HTTPError as e:
+        try:
+            body = json.loads(e.read().decode('utf-8', 'replace'))
+        except Exception:
+            body = {'error': f'http_{e.code}', 'error_description': str(e)}
+        return body
+    except (_urlerror.URLError, OSError) as e:
+        raise MsAuthError(_('Server {server} nicht erreichbar ({fehler}).').format(
+            server='login.microsoftonline.com', fehler=e))
+
+
+def _ms_admin_consent_url():
+    return ('https://login.microsoftonline.com/organizations/adminconsent?client_id='
+            + _urlparse.quote(ms_client_id()))
+
+
+def _ms_raise_for(resp):
+    err = resp.get('error')
+    if not err:
+        return
+    desc = resp.get('error_description') or err
+    codes = resp.get('error_codes') or []
+    if err == 'invalid_grant' and not any(c in (65001, 90094, 90095) for c in codes):
+        raise MsAuthError(_('Die Microsoft-Anmeldung ist abgelaufen oder wurde widerrufen. Bitte unter „Konto“ neu anmelden.'))
+    if any(c in (65001, 90094, 90095) for c in codes) or 'AADSTS65001' in desc or 'AADSTS90094' in desc:
+        raise MsAuthError(_('Ihre Firma verlangt, dass ein Administrator PrintPilot einmalig freigibt. Bitte geben Sie Ihrer IT diesen Link:')
+                          + '\n\n' + _ms_admin_consent_url())
+    raise MsAuthError(_('Microsoft-Anmeldung fehlgeschlagen: {fehler}').format(fehler=desc.splitlines()[0]))
+
+
+def _jwt_claims(token):
+    try:
+        part = token.split('.')[1]
+        part += '=' * (-len(part) % 4)
+        return json.loads(base64.urlsafe_b64decode(part.encode('ascii')).decode('utf-8'))
+    except Exception:
+        return {}
+
+
+def _ms_result_page(ok, text):
+    title = _('Anmeldung erfolgreich') if ok else _('Anmeldung fehlgeschlagen')
+    color = '#1a7f37' if ok else '#b42318'
+    import html as _html
+    return ('<!doctype html><html><head><meta charset="utf-8"><title>PrintPilot Mail</title></head>'
+            '<body style="font-family:Segoe UI,Arial,sans-serif;margin:15vh auto;max-width:520px;text-align:center">'
+            f'<h2 style="color:{color}">{_html.escape(title)}</h2><p>{_html.escape(text)}</p></body></html>').encode('utf-8')
+
+
+class _MsLoopback:
+    """Kleiner Empfänger für die Rückleitung von Microsoft (nur 127.0.0.1/::1)."""
+
+    def __init__(self, state):
+        import socket as _socket
+        self.state = state
+        self.result = None
+        self.done = _threading.Event()
+        self.socks = []
+        s4 = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        s4.bind(('127.0.0.1', 0))
+        s4.listen(8)
+        self.port = s4.getsockname()[1]
+        self.socks.append(s4)
+        try:
+            s6 = _socket.socket(_socket.AF_INET6, _socket.SOCK_STREAM)
+            try:
+                s6.setsockopt(_socket.IPPROTO_IPV6, _socket.IPV6_V6ONLY, 1)
+            except Exception:
+                pass
+            s6.bind(('::1', self.port))
+            s6.listen(8)
+            self.socks.append(s6)
+        except Exception:
+            pass
+        for s in self.socks:
+            s.settimeout(0.5)
+            _threading.Thread(target=self._serve, args=(s,), daemon=True).start()
+
+    @property
+    def redirect_uri(self):
+        return f'http://localhost:{self.port}'
+
+    def _serve(self, sock):
+        while not self.done.is_set():
+            try:
+                conn, _addr = sock.accept()
+            except OSError:
+                continue
+            try:
+                conn.settimeout(10)
+                data = b''
+                while b'\r\n\r\n' not in data and len(data) < 65536:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+                line = data.split(b'\r\n', 1)[0].decode('latin-1')
+                parts = line.split(' ')
+                path = parts[1] if len(parts) > 1 else '/'
+                q = _urlparse.parse_qs(_urlparse.urlsplit(path).query)
+                if 'code' not in q and 'error' not in q:
+                    conn.sendall(b'HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+                    continue
+                if q.get('state', [''])[0] != self.state:
+                    body = _ms_result_page(False, 'state mismatch')
+                    ok = False
+                    res = {'error': 'state_mismatch'}
+                elif 'error' in q:
+                    desc = q.get('error_description', [q['error'][0]])[0]
+                    body = _ms_result_page(False, desc.splitlines()[0])
+                    res = {'error': q['error'][0], 'error_description': desc}
+                else:
+                    body = _ms_result_page(True, _('Sie können dieses Fenster schließen und zu PrintPilot zurückkehren.'))
+                    res = {'code': q['code'][0]}
+                conn.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n'
+                             + f'Content-Length: {len(body)}\r\nConnection: close\r\n\r\n'.encode('ascii') + body)
+                if self.result is None:
+                    self.result = res
+                    self.done.set()
+            except Exception:
+                pass
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+
+    def close(self):
+        self.done.set()
+        for s in self.socks:
+            try:
+                s.close()
+            except Exception:
+                pass
+
+
+def ms_interactive_login(parent=None, login_hint=''):
+    """Öffnet die Microsoft-Anmeldung im Browser. Rückgabe: dict(email, refresh_token)."""
+    cid = ms_client_id()
+    if not cid:
+        raise MsAuthError(_('Die Microsoft-Anmeldung ist in dieser Version noch nicht eingerichtet (Client-ID fehlt).'))
+    verifier = _secrets.token_urlsafe(64)[:96]
+    challenge = base64.urlsafe_b64encode(_hashlib.sha256(verifier.encode('ascii')).digest()).decode('ascii').rstrip('=')
+    state = _secrets.token_urlsafe(24)
+    lb = _MsLoopback(state)
+    try:
+        params = {
+            'client_id': cid, 'response_type': 'code', 'redirect_uri': lb.redirect_uri,
+            'response_mode': 'query', 'scope': MS_SCOPES, 'state': state,
+            'code_challenge': challenge, 'code_challenge_method': 'S256',
+            'prompt': 'select_account',
+        }
+        if login_hint:
+            params['login_hint'] = login_hint
+        url = MS_AUTHORITY + '/authorize?' + _urlparse.urlencode(params)
+        QDesktopServices.openUrl(QUrl(url))
+
+        dlg = QProgressDialog(_('Bitte im Browser bei Microsoft anmelden …'), _('Abbrechen'), 0, 0, parent)
+        dlg.setWindowTitle(APP_NAME)
+        dlg.setWindowModality(Qt.WindowModal)
+        dlg.setMinimumDuration(0)
+        dlg.show()
+        t0 = time.time()
+        while not lb.done.is_set():
+            QApplication.processEvents()
+            if dlg.wasCanceled():
+                raise MsAuthError(_('Anmeldung abgebrochen.'))
+            if time.time() - t0 > MS_LOGIN_TIMEOUT:
+                raise MsAuthError(_('Keine Antwort von Microsoft innerhalb von 5 Minuten.'))
+            lb.done.wait(0.05)
+        dlg.close()
+        res = lb.result or {}
+    finally:
+        lb.close()
+    _ms_raise_for(res)
+    tok = _ms_post(MS_AUTHORITY + '/token', {
+        'client_id': cid, 'grant_type': 'authorization_code', 'code': res['code'],
+        'redirect_uri': lb.redirect_uri, 'code_verifier': verifier, 'scope': MS_SCOPES})
+    _ms_raise_for(tok)
+    claims = _jwt_claims(tok.get('id_token', ''))
+    email = (claims.get('email') or claims.get('preferred_username') or login_hint or '').strip()
+    if not tok.get('refresh_token') or not tok.get('access_token'):
+        raise MsAuthError(_('Microsoft-Anmeldung fehlgeschlagen: {fehler}').format(fehler='no token'))
+    return {'email': email, 'refresh_token': tok['refresh_token'], 'access_token': tok['access_token'],
+            'expires': time.time() + int(tok.get('expires_in', 3600))}
+
+
+_ms_token_lock = _threading.Lock()
+_ms_token_cache = {}
+
+
+def ms_access_token(user):
+    """Gültiges Access-Token für das gespeicherte Microsoft-Konto (erneuert bei Bedarf)."""
+    with _ms_token_lock:
+        c = _ms_token_cache.get(user)
+        if c and c['expires'] - 120 > time.time():
+            return c['token']
+        acc = load_json(ACCOUNT_FILE(), {})
+        rt = unprotect_secret(acc.get('ms_refresh') or '')
+        if not rt:
+            raise MsAuthError(_('Die Microsoft-Anmeldung ist abgelaufen oder wurde widerrufen. Bitte unter „Konto“ neu anmelden.'))
+        tok = _ms_post(MS_AUTHORITY + '/token', {
+            'client_id': ms_client_id(), 'grant_type': 'refresh_token', 'refresh_token': rt, 'scope': MS_SCOPES})
+        _ms_raise_for(tok)
+        if tok.get('refresh_token') and tok['refresh_token'] != rt:
+            acc['ms_refresh'] = protect_secret(tok['refresh_token'])
+            save_json(ACCOUNT_FILE(), acc)
+        _ms_token_cache[user] = {'token': tok['access_token'],
+                                 'expires': time.time() + int(tok.get('expires_in', 3600))}
+        return tok['access_token']
+
+
+def _ms_imap_open(host, port, user, token, folder):
+    try:
+        conn = imaplib.IMAP4_SSL(host, int(port), timeout=30)
+    except (socket.gaierror, OSError) as e:
+        raise RuntimeError(_('Server {server} nicht erreichbar ({fehler}).').format(server=f'{host}:{port}', fehler=e))
+    auth = f'user={user}\x01auth=Bearer {token}\x01\x01'.encode('utf-8')
+    try:
+        conn.authenticate('XOAUTH2', lambda _c: auth)
+    except imaplib.IMAP4.error as e:
+        try:
+            conn.shutdown()
+        except Exception:
+            pass
+        detail = e.args[0].decode('utf-8', 'replace') if e.args and isinstance(e.args[0], bytes) else str(e)
+        raise RuntimeError(_('Microsoft hat die IMAP-Anmeldung abgelehnt. Prüfen Sie, ob IMAP für dieses Postfach erlaubt ist (Outlook.com: Einstellungen → E-Mail → Weiterleitung und IMAP; Microsoft 365: Ihre IT).')
+                           + f'\n\n(Server: {detail})')
+    return conn
+
+
+_orig_imap_connect = ImapMail.connect
+
+
+def _imap_connect(self, host, port, user, password, folder='INBOX'):
+    if password != MS_SENTINEL:
+        return _orig_imap_connect(self, host, port, user, password, folder)
+    self.close()
+    token = ms_access_token(user)
+    conn = _ms_imap_open(host, port, user, token, folder)
+    typ, data = conn.select(_imap_quote(folder), readonly=True)
+    if typ != 'OK':
+        try:
+            conn.logout()
+        except Exception:
+            pass
+        raise RuntimeError(_('Ordner „{ordner}“ nicht gefunden.').format(ordner=folder))
+    typ, data = conn.response('UIDVALIDITY')
+    self.uidvalidity = data[0].decode() if data and data[0] else '0'
+    self.conn = conn
+    self.email = user
+    self.folder = folder
+    self.login_data = (host, port, user, password, folder)
+
+
+ImapMail.connect = _imap_connect
+
+_orig_imap_cmd = ImapMail._cmd
+
+
+def _imap_cmd(self, fn, *args):
+    # Microsoft beendet IMAP-Sitzungen nach Ablauf des Tokens (ca. 1 Std.) -> neu verbinden
+    try:
+        return _orig_imap_cmd(self, fn, *args)
+    except imaplib.IMAP4.error as e:
+        ld = getattr(self, 'login_data', None)
+        if not ld or ld[3] != MS_SENTINEL:
+            raise
+        msg = (e.args[0].decode('utf-8', 'replace') if e.args and isinstance(e.args[0], bytes) else str(e)).lower()
+        if 'expired' not in msg and 'session' not in msg and 'auth' not in msg:
+            raise
+        _ms_token_cache.pop(ld[2], None)
+        self.connect(*ld)
+        return fn(self.conn)(*args)
+
+
+ImapMail._cmd = _imap_cmd
+
+_orig_imap_logout = ImapMail.logout
+
+
+def _imap_logout(self):
+    _orig_imap_logout(self)
+    try:
+        acc = load_json(ACCOUNT_FILE(), {})
+        if acc.pop('ms_refresh', None) is not None:
+            save_json(ACCOUNT_FILE(), acc)
+        _ms_token_cache.clear()
+    except Exception:
+        pass
+
+
+ImapMail.logout = _imap_logout
+
+
+# ---- Konto-Dialog ------------------------------------------------------------
+
+def _ms_index(self):
+    return getattr(self, '_ms_idx', -1)
+
+
+def _is_ms(self):
+    return self.cmb.currentIndex() == _ms_index(self)
+
+
+_orig_acc_init = AccountDialog.__init__
+
+
+def _acc_init(self, *args, **kwargs):
+    _orig_acc_init(self, *args, **kwargs)
+    try:
+        self.cmb.blockSignals(True)
+        self._ms_idx = next((i for i, p in enumerate(PROVIDERS) if p[0] == MS_LABEL), -1)
+        if self._ms_idx < 0:
+            self.cmb.addItem(_(MS_LABEL))
+            self._ms_idx = self.cmb.count() - 1
+        acc = load_json(ACCOUNT_FILE(), {})
+        if acc.get('auth') == 'microsoft':
+            self.cmb.setCurrentIndex(self._ms_idx)
+        self.cmb.blockSignals(False)
+        if _is_ms(self):
+            _acc_on_provider(self)
+    except Exception:
+        traceback.print_exc()
+
+
+AccountDialog.__init__ = _acc_init
+
+_orig_acc_on_provider = AccountDialog.on_provider
+
+
+def _acc_on_provider(self, *args, **kwargs):
+    if not _is_ms(self):
+        for w in (self.ed_pw, self.ed_host, self.sp_port):
+            w.setEnabled(True)
+        return _orig_acc_on_provider(self, *args, **kwargs)
+    # Microsoft: nur E-Mail-Adresse (optional) und Ordner
+    for w in (self.ed_user, self.ed_folder):
+        w.setVisible(True)
+        lbl = self.form.labelForField(w)
+        if lbl is not None:
+            lbl.setVisible(True)
+    for w in (self.ed_pw, self.ed_host, self.sp_port, self.btn_cred):
+        w.setVisible(False)
+        lbl = self.form.labelForField(w)
+        if lbl is not None:
+            lbl.setVisible(False)
+    self.ed_user.setReadOnly(False)
+    self.hint.setText(_('Klicken Sie auf „Verbindung prüfen und speichern“. Danach öffnet sich der Browser mit der Anmeldeseite von Microsoft. Dort melden Sie sich an und erlauben PrintPilot den Lesezugriff auf das Postfach. Ein Passwort wird im Programm nicht gespeichert.\n\nFirmenkonten (Microsoft 365): Je nach Einstellung Ihrer Firma muss die IT einmalig zustimmen. IMAP muss für das Postfach erlaubt sein.'))
+    return None
+
+
+AccountDialog.on_provider = _acc_on_provider
+_orig_acc_is_api = AccountDialog.is_api
+AccountDialog.is_api = lambda self: (not _is_ms(self)) and _orig_acc_is_api(self)
+
+_orig_acc_on_user_done = AccountDialog.on_user_done
+
+
+def _acc_on_user_done(self, *args, **kwargs):
+    try:
+        dom = self.ed_user.text().strip().rsplit('@', 1)[-1].lower()
+        if dom in MS_DOMAINS:
+            self.cmb.setCurrentIndex(_ms_index(self))
+            return None
+    except Exception:
+        pass
+    return _orig_acc_on_user_done(self, *args, **kwargs)
+
+
+AccountDialog.on_user_done = _acc_on_user_done
+
+_orig_acc_on_ok = AccountDialog.on_ok
+
+
+def _acc_on_ok(self, *args, **kwargs):
+    if not _is_ms(self):
+        return _orig_acc_on_ok(self, *args, **kwargs)
+    hint = self.ed_user.text().strip()
+    folder = self.ed_folder.text().strip() or 'INBOX'
+    try:
+        res = ms_interactive_login(self, hint)
+    except MsAuthError as e:
+        box = QMessageBox(QMessageBox.Warning, APP_NAME, str(e), QMessageBox.Ok, self)
+        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        box.exec()
+        return None
+    email = res['email'] or hint
+    acc = {'mode': 'imap', 'auth': 'microsoft', 'host': MS_IMAP_HOST, 'port': MS_IMAP_PORT,
+           'user': email, 'password': protect_secret(MS_SENTINEL), 'folder': folder,
+           'ms_refresh': protect_secret(res['refresh_token'])}
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        conn = _ms_imap_open(MS_IMAP_HOST, MS_IMAP_PORT, email, res['access_token'], folder)
+        typ, _d = conn.select(_imap_quote(folder), readonly=True)
+        try:
+            conn.logout()
+        except Exception:
+            pass
+        if typ != 'OK':
+            raise RuntimeError(_('Ordner „{ordner}“ nicht gefunden.').format(ordner=folder))
+    except Exception as e:
+        QApplication.restoreOverrideCursor()
+        QMessageBox.warning(self, APP_NAME, str(e))
+        return None
+    QApplication.restoreOverrideCursor()
+    _ms_token_cache[(ACCOUNT_FILE(), email)] = {'token': res['access_token'], 'expires': res['expires']}
+    save_json(ACCOUNT_FILE(), acc)
+    self.result_account = acc
+    self.accept()
+    return None
+
+
+AccountDialog.on_ok = _acc_on_ok
+
+
+# ===========================================================================
+# Erweiterung 3.0 Mehrere Konten, helles Design
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 3.0
+#  * bis zu drei E-Mail-Konten, alle Anhänge in einer Liste
+#  * helles Design wirklich hell (weiß)
+#  * Lizenzanzeige klein in der Fußzeile
+# ---------------------------------------------------------------------------
+
+
+MAX_ACCOUNTS = 3
+_ORIG_ACCOUNT_FILE = ACCOUNT_FILE
+_EXTRA_PREFIX = {2: 'k2_', 3: 'k3_'}
+
+_MULTI_TR = {
+    'E-Mail-Konten …': {'en': 'Email accounts …'},
+    'E-Mail-Konten': {'en': 'Email accounts'},
+    'Konto {n}': {'en': 'Account {n}'},
+    'Hauptkonto': {'en': 'Main account'},
+    'nicht eingerichtet': {'en': 'not set up'},
+    'Einrichten …': {'en': 'Set up …'},
+    'Ändern …': {'en': 'Change …'},
+    'Entfernen': {'en': 'Remove'},
+    'Schließen': {'en': 'Close'},
+    'Konto {n} wirklich entfernen? Die Anhänge dieses Kontos verschwinden aus der Liste.': {
+        'en': 'Really remove account {n}? Its attachments will disappear from the list.'},
+    'Bis zu drei Postfächer können verknüpft werden. Die Anhänge aller Konten erscheinen gemeinsam in der Liste.': {
+        'en': 'Up to three mailboxes can be linked. Attachments from all accounts appear together in the list.'},
+    'Bitte zuerst das Hauptkonto einrichten.': {'en': 'Please set up the main account first.'},
+    'Konto {n}: {fehler}': {'en': 'Account {n}: {fehler}'},
+    'Fehler': {'en': 'Error'},
+    'verbunden': {'en': 'connected'},
+}
+try:
+    for _de, _tr in _MULTI_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {})[_de] = _txt
+except Exception:
+    pass
+
+
+def account_file_n(n):
+    if n == 1:
+        return _ORIG_ACCOUNT_FILE()
+    base = _ORIG_ACCOUNT_FILE()
+    root, ext = os.path.splitext(base)
+    return f'{root}{n}{ext or ".json"}'
+
+
+# ---- Konto-Datei pro Backend statt global ----------------------------------
+
+def _imap_account(self):
+    return load_json(getattr(self, 'acc_file', None) or _ORIG_ACCOUNT_FILE(), {})
+
+
+ImapMail.account = _imap_account
+
+
+def _imap_logout_n(self):
+    self.close()
+    self.email = None
+    f = getattr(self, 'acc_file', None) or _ORIG_ACCOUNT_FILE()
+    acc = load_json(f, {})
+    acc.pop('password', None)
+    acc.pop('ms_refresh', None)
+    save_json(f, acc)
+    try:
+        _ms_token_cache.clear()
+    except Exception:
+        pass
+
+
+ImapMail.logout = _imap_logout_n
+
+
+def ms_access_token(user, acc_file=None):
+    acc_file = acc_file or _ORIG_ACCOUNT_FILE()
+    key = (acc_file, user)
+    with _ms_token_lock:
+        c = _ms_token_cache.get(key)
+        if c and c['expires'] - 120 > time.time():
+            return c['token']
+        acc = load_json(acc_file, {})
+        rt = unprotect_secret(acc.get('ms_refresh') or '')
+        if not rt:
+            raise MsAuthError(_('Die Microsoft-Anmeldung ist abgelaufen oder wurde widerrufen. Bitte unter „Konto“ neu anmelden.'))
+        tok = _ms_post(MS_AUTHORITY + '/token', {
+            'client_id': ms_client_id(), 'grant_type': 'refresh_token', 'refresh_token': rt, 'scope': MS_SCOPES})
+        _ms_raise_for(tok)
+        if tok.get('refresh_token') and tok['refresh_token'] != rt:
+            acc['ms_refresh'] = protect_secret(tok['refresh_token'])
+            save_json(acc_file, acc)
+        _ms_token_cache[key] = {'token': tok['access_token'],
+                                'expires': time.time() + int(tok.get('expires_in', 3600))}
+        return tok['access_token']
+
+
+def _imap_connect_n(self, host, port, user, password, folder='INBOX'):
+    if password != MS_SENTINEL:
+        return _orig_imap_connect(self, host, port, user, password, folder)
+    self.close()
+    token = ms_access_token(user, getattr(self, 'acc_file', None))
+    conn = _ms_imap_open(host, port, user, token, folder)
+    typ, data = conn.select(_imap_quote(folder), readonly=True)
+    if typ != 'OK':
+        try:
+            conn.logout()
+        except Exception:
+            pass
+        raise RuntimeError(_('Ordner „{ordner}“ nicht gefunden.').format(ordner=folder))
+    typ, data = conn.response('UIDVALIDITY')
+    self.uidvalidity = data[0].decode() if data and data[0] else '0'
+    self.conn = conn
+    self.email = user
+    self.folder = folder
+    self.login_data = (host, port, user, password, folder)
+
+
+ImapMail.connect = _imap_connect_n
+
+
+def _imap_cmd_n(self, fn, *args):
+    try:
+        return _orig_imap_cmd(self, fn, *args)
+    except imaplib.IMAP4.error as e:
+        ld = getattr(self, 'login_data', None)
+        if not ld or ld[3] != MS_SENTINEL:
+            raise
+        msg = (e.args[0].decode('utf-8', 'replace') if e.args and isinstance(e.args[0], bytes) else str(e)).lower()
+        if 'expired' not in msg and 'session' not in msg and 'auth' not in msg:
+            raise
+        _ms_token_cache.pop((getattr(self, 'acc_file', None) or _ORIG_ACCOUNT_FILE(), ld[2]), None)
+        self.connect(*ld)
+        return fn(self.conn)(*args)
+
+
+ImapMail._cmd = _imap_cmd_n
+
+
+class ExtraImapMail(ImapMail):
+    def __init__(self, n):
+        super().__init__()
+        self.n = n
+        self.acc_file = account_file_n(n)
+        self.prefix = _EXTRA_PREFIX[n]
+
+
+def _extra_configured(n):
+    acc = load_json(account_file_n(n), {})
+    return bool(acc.get('mode') == 'imap' and acc.get('host') and acc.get('user') and acc.get('password'))
+
+
+class MultiBackend:
+    """Hauptkonto + bis zu zwei weitere IMAP-/Microsoft-Konten hinter einer Schnittstelle."""
+
+    def __init__(self, primary):
+        self.primary = primary
+        self.extras = [ExtraImapMail(n) for n in range(2, MAX_ACCOUNTS + 1) if _extra_configured(n)]
+        self.errors = {}
+        self._last_ids = {}
+
+    def __getattr__(self, name):
+        return getattr(self.primary, name)
+
+    # -- Verbindung --
+    @property
+    def connected(self):
+        return self.primary.connected
+
+    @property
+    def email(self):
+        return self.primary.email
+
+    def login(self, *args, **kwargs):
+        res = self.primary.login(*args, **kwargs)
+        for b in self.extras:
+            try:
+                b.login(False)
+                self.errors.pop(b.n, None)
+            except Exception as e:
+                self.errors[b.n] = str(e)
+        return res
+
+    def close(self):
+        for b in [self.primary] + self.extras:
+            try:
+                b.close()
+            except Exception:
+                pass
+
+    def logout(self, *args, **kwargs):
+        for b in self.extras:
+            try:
+                b.close()
+            except Exception:
+                pass
+        return self.primary.logout(*args, **kwargs)
+
+    def drop_caches(self):
+        for b in [self.primary] + self.extras:
+            c = getattr(b, '_cache', None)
+            if isinstance(c, dict):
+                c.clear()
+
+    # -- Routing --
+    def _route(self, mid):
+        for b in self.extras:
+            if isinstance(mid, str) and mid.startswith(b.prefix):
+                return b, mid[len(b.prefix):]
+        return self.primary, mid
+
+    def _tag(self, b, msg):
+        if b is not self.primary and isinstance(msg, dict) and 'id' in msg:
+            msg = dict(msg)
+            msg['id'] = b.prefix + str(msg['id'])
+        return msg
+
+    def list_message_ids(self, *args, **kwargs):
+        ids = list(self.primary.list_message_ids(*args, **kwargs))
+        for b in self.extras:
+            try:
+                if not b.connected:
+                    b.login(False)
+                sub = [b.prefix + str(i) for i in b.list_message_ids(*args, **kwargs)]
+                self._last_ids[b.n] = sub
+                self.errors.pop(b.n, None)
+            except Exception as e:
+                traceback.print_exc()
+                self.errors[b.n] = str(e)
+                sub = self._last_ids.get(b.n)
+                if sub is None:
+                    # bisher bekannte Mails dieses Kontos nicht aus der Liste werfen
+                    try:
+                        st = load_json(STATE_FILE(), {})
+                        sub = [k for k in st.get('messages', {}) if str(k).startswith(b.prefix)]
+                    except Exception:
+                        sub = []
+            ids.extend(sub)
+        return ids
+
+    def get_messages(self, ids, *args, **kwargs):
+        groups = {}
+        for mid in ids:
+            b, raw = self._route(mid)
+            groups.setdefault(id(b), (b, []))[1].append(raw)
+        out = {}
+        for b, raws in groups.values():
+            try:
+                res = b.get_messages(raws, *args, **kwargs)
+            except Exception as e:
+                if b is self.primary:
+                    raise
+                self.errors[b.n] = str(e)
+                continue
+            for k, m in res.items():
+                key = k if b is self.primary else b.prefix + str(k)
+                out[key] = self._tag(b, m)
+        return out
+
+    def get_message(self, mid, *args, **kwargs):
+        b, raw = self._route(mid)
+        return self._tag(b, b.get_message(raw, *args, **kwargs))
+
+    def download_attachment(self, mid, att_id, *args, **kwargs):
+        b, raw = self._route(mid)
+        if b is not self.primary and not b.connected:
+            b.login(False)
+        return b.download_attachment(raw, att_id, *args, **kwargs)
+
+    def account_labels(self):
+        out = []
+        for b in [self.primary] + self.extras:
+            out.append(getattr(b, 'email', None) or '')
+        return [x for x in out if x]
+
+
+_orig_make_backend = make_backend
+
+
+def make_backend():
+    return MultiBackend(_orig_make_backend())
+
+
+def _drop_mail_cache(win):
+    g = getattr(win, 'gmail', None)
+    if hasattr(g, 'drop_caches'):
+        g.drop_caches()
+        return
+    cache = getattr(g, '_cache', None)
+    if isinstance(cache, dict):
+        cache.clear()
+
+
+# ---- Kontenverwaltung ---------------------------------------------------------
+
+def _edit_extra_account(win, n):
+    """Konto-Dialog für Konto 2/3 öffnen (nutzt dafür eine eigene Konto-Datei)."""
+    g = globals()
+    try:
+        win.timer.stop()
+    except Exception:
+        pass
+    g['ACCOUNT_FILE'] = lambda: account_file_n(n)
+    try:
+        dlg = AccountDialog(win)
+        dlg.setWindowTitle(f'{APP_NAME} – ' + _('Konto {n}').format(n=n))
+        try:
+            item = dlg.cmb.model().item(len(PROVIDERS))      # Gmail-API nur fürs Hauptkonto
+            if item is not None:
+                item.setEnabled(False)
+            if dlg.cmb.currentIndex() == len(PROVIDERS):
+                dlg.cmb.setCurrentIndex(0)
+        except Exception:
+            pass
+        ok = dlg.exec() == QDialog.Accepted
+    finally:
+        g['ACCOUNT_FILE'] = _ORIG_ACCOUNT_FILE
+    return ok
+
+
+def _reconnect(win):
+    try:
+        win.timer.stop()
+    except Exception:
+        pass
+    try:
+        if win.gmail is not None and hasattr(win.gmail, 'close'):
+            win.gmail.close()
+    except Exception:
+        pass
+    win.gmail = make_backend()
+    win.update_buttons()
+    acc = load_json(_ORIG_ACCOUNT_FILE(), {})
+    if not (acc.get('mode') == 'gmail_api' or acc.get('host')):
+        try:
+            win.update_timer()
+        except Exception:
+            pass
+        return
+    win.status(_('Verbinde mit {server} …').format(server=acc.get('host') or 'Gmail'))
+    win.run_bg(lambda progress=None: win.gmail.login(False), win.after_login)
+
+
+class AccountsDialog(QDialog):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+        self.changed = False
+        self.setWindowTitle(APP_NAME + ' – ' + _('E-Mail-Konten'))
+        self.setMinimumWidth(560)
+        lay = QVBoxLayout(self)
+        info = QLabel(_('Bis zu drei Postfächer können verknüpft werden. Die Anhänge aller Konten erscheinen gemeinsam in der Liste.'))
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        from PySide6.QtWidgets import QGridLayout
+        self.grid = QGridLayout()
+        self.grid.setColumnStretch(1, 1)
+        lay.addLayout(self.grid)
+        self.rows = {}
+        for n in range(1, MAX_ACCOUNTS + 1):
+            lbl = QLabel()
+            lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            lbl.setWordWrap(True)
+            lbl.setMinimumWidth(300)
+            btn = QPushButton()
+            btn.clicked.connect(lambda _c=False, n=n: self.on_edit(n))
+            r = n - 1
+            title = _('Hauptkonto') if n == 1 else _('Konto {n}').format(n=n)
+            self.grid.addWidget(QLabel(title + ':'), r, 0, Qt.AlignTop)
+            self.grid.addWidget(lbl, r, 1)
+            self.grid.addWidget(btn, r, 2, Qt.AlignTop)
+            rm = QPushButton(_('Entfernen'))
+            if n > 1:
+                rm.clicked.connect(lambda _c=False, n=n: self.on_remove(n))
+            else:
+                sp = rm.sizePolicy()
+                sp.setRetainSizeWhenHidden(True)
+                rm.setSizePolicy(sp)
+                rm.hide()
+            self.grid.addWidget(rm, r, 3, Qt.AlignTop)
+            self.rows[n] = (lbl, btn, rm)
+        bb = QDialogButtonBox()
+        close = bb.addButton(_('Schließen'), QDialogButtonBox.RejectRole)
+        bb.rejected.connect(self.accept)
+        lay.addWidget(bb)
+        self.refresh()
+
+    def refresh(self):
+        errs = getattr(getattr(self.win, 'gmail', None), 'errors', {}) or {}
+        for n, (lbl, btn, rm) in self.rows.items():
+            acc = load_json(account_file_n(n), {})
+            if n == 1:
+                addr = acc.get('user') or (getattr(self.win.gmail, 'email', None) if self.win.gmail else None) or ''
+                if acc.get('mode') == 'gmail_api' and not addr:
+                    addr = 'Gmail (Google-Anmeldung)'
+                ok = bool(addr)
+            else:
+                ok = _extra_configured(n)
+                addr = acc.get('user', '') if ok else ''
+            text = addr if ok else '<i>' + _('nicht eingerichtet') + '</i>'
+            if acc.get('auth') == 'microsoft' and ok:
+                text += '  <span style="color:gray">(Microsoft)</span>'
+            if n in errs and ok:
+                text += '<br><span style="color:#b42318">' + _('Fehler') + ': ' + errs[n][:160] + '</span>'
+            lbl.setText(text)
+            btn.setText(_('Ändern …') if ok else _('Einrichten …'))
+            if n > 1:
+                rm.setEnabled(ok)
+            if n > 1:
+                btn.setEnabled(bool(load_json(account_file_n(1), {}).get('mode') or self.win.gmail and self.win.gmail.connected))
+
+    def on_edit(self, n):
+        if n == 1:
+            self.win.on_account()
+            self.refresh()
+            return
+        if _edit_extra_account(self.win, n):
+            self.changed = True
+            _reconnect(self.win)
+        else:
+            try:
+                self.win.update_timer()
+            except Exception:
+                pass
+        self.refresh()
+
+    def on_remove(self, n):
+        if QMessageBox.question(self, APP_NAME, _('Konto {n} wirklich entfernen? Die Anhänge dieses Kontos verschwinden aus der Liste.').format(n=n)) != QMessageBox.Yes:
+            return
+        try:
+            os.remove(account_file_n(n))
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            QMessageBox.warning(self, APP_NAME, str(e))
+            return
+        try:
+            _json_written.pop(account_file_n(n), None)
+        except Exception:
+            pass
+        # Einträge dieses Kontos aus dem Zwischenspeicher entfernen
+        try:
+            pre = _EXTRA_PREFIX[n]
+            msgs = self.win.state.get('messages', {})
+            for k in [k for k in msgs if str(k).startswith(pre)]:
+                msgs.pop(k, None)
+            self.win.save_state()
+            self.win.load_cached_items()
+        except Exception:
+            traceback.print_exc()
+        self.changed = True
+        _reconnect(self.win)
+        self.refresh()
+
+
+def _on_accounts(self):
+    if getattr(self, 'busy', False):
+        return
+    AccountsDialog(self).exec()
+
+
+MainWindow.on_accounts = _on_accounts
+
+_orig_after_login = MainWindow.after_login
+
+
+def _after_login(self, *args, **kwargs):
+    res = _orig_after_login(self, *args, **kwargs)
+    try:
+        g = self.gmail
+        if isinstance(g, MultiBackend) and g.extras:
+            labels = g.account_labels()
+            if len(labels) > 1:
+                self.lbl_account.setText(' · '.join(labels))
+            if g.errors:
+                self.status(' | '.join(_('Konto {n}: {fehler}').format(n=n, fehler=e.splitlines()[0])
+                                       for n, e in sorted(g.errors.items())))
+    except Exception:
+        traceback.print_exc()
+    return res
+
+
+MainWindow.after_login = _after_login
+
+
+# ---- Helles Design ------------------------------------------------------------
+
+def light_palette():
+    p = QPalette()
+    white = QColor(255, 255, 255)
+    text = QColor(31, 35, 40)
+    p.setColor(QPalette.Window, QColor(255, 255, 255))
+    p.setColor(QPalette.WindowText, text)
+    p.setColor(QPalette.Base, white)
+    p.setColor(QPalette.AlternateBase, QColor(246, 248, 250))
+    p.setColor(QPalette.ToolTipBase, white)
+    p.setColor(QPalette.ToolTipText, text)
+    p.setColor(QPalette.Text, text)
+    p.setColor(QPalette.Button, QColor(246, 247, 249))
+    p.setColor(QPalette.ButtonText, text)
+    p.setColor(QPalette.BrightText, QColor(200, 30, 30))
+    p.setColor(QPalette.Light, white)
+    p.setColor(QPalette.Midlight, QColor(238, 240, 243))
+    p.setColor(QPalette.Mid, QColor(208, 213, 219))
+    p.setColor(QPalette.Dark, QColor(160, 167, 175))
+    p.setColor(QPalette.Shadow, QColor(120, 126, 134))
+    p.setColor(QPalette.Link, QColor(9, 105, 218))
+    p.setColor(QPalette.Highlight, QColor(25, 118, 210))
+    p.setColor(QPalette.HighlightedText, white)
+    p.setColor(QPalette.PlaceholderText, QColor(140, 147, 156))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        p.setColor(QPalette.Disabled, role, QColor(160, 165, 172))
+    p.setColor(QPalette.Disabled, QPalette.Button, QColor(243, 244, 246))
+    p.setColor(QPalette.Disabled, QPalette.Base, QColor(248, 249, 250))
+    return p
+
+
+_orig_apply_appearance = apply_appearance
+
+
+def apply_appearance(app, settings):
+    res = _orig_apply_appearance(app, settings)
+    try:
+        theme = settings.get('theme', 'light')
+        dark = theme == 'dark' or (theme == 'system' and system_is_dark())
+        if not dark:
+            app.setPalette(light_palette())
+    except Exception:
+        traceback.print_exc()
+    return res
+
+
+# ---- Hauptfenster: Lizenz in die Fußzeile, Menüpunkt Konten ------------------------
+
+_orig_init_30 = MainWindow.__init__
+
+
+def _init_30(self, *args, **kwargs):
+    _orig_init_30(self, *args, **kwargs)
+    # Lizenzanzeige klein unten rechts
+    try:
+        lbl, btn = self.lbl_license, self.btn_license
+        for w in (lbl, btn):
+            par = w.parentWidget()
+            if par is not None and par.layout() is not None:
+                par.layout().removeWidget(w)
+        f = lbl.font()
+        f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+        lbl.setFont(f)
+        btn.setFont(f)
+        btn.setFlat(True)
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setStyleSheet('QPushButton { padding: 0px 6px; text-decoration: underline; }')
+        sb = self.statusBar()
+        sb.addPermanentWidget(lbl)
+        sb.addPermanentWidget(btn)
+        lbl.show()
+        btn.show()
+    except Exception:
+        traceback.print_exc()
+    # Knopf oben rechts öffnet die Kontenverwaltung
+    try:
+        for b in self.findChildren(QPushButton):
+            if b.text() == _('E-Mail-Konto einrichten …'):
+                b.setText(_('E-Mail-Konten …'))
+                try:
+                    b.clicked.disconnect()
+                except Exception:
+                    pass
+                b.clicked.connect(self.on_accounts)
+    except Exception:
+        traceback.print_exc()
+    # Menüpunkt „E-Mail-Konten …“ unter „Datei“
+    try:
+        for act in self.menuBar().actions():
+            m = act.menu()
+            if m is None:
+                continue
+            acts = m.actions()
+            for i, a in enumerate(acts):
+                if a.text() == _('E-Mail-Konto einrichten …'):
+                    na = QAction(_('E-Mail-Konten …'), self)
+                    na.triggered.connect(self.on_accounts)
+                    before = acts[i + 1] if i + 1 < len(acts) else None
+                    if before is not None:
+                        m.insertAction(before, na)
+                    else:
+                        m.addAction(na)
+                    raise StopIteration
+    except StopIteration:
+        pass
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_30
+
+
+_orig_status_30 = MainWindow.status
+
+
+def _status_30(self, text, *args, **kwargs):
+    try:
+        g = getattr(self, 'gmail', None)
+        errs = getattr(g, 'errors', None) if isinstance(g, MultiBackend) else None
+        pre = _('Aktualisiert um {zeit} – {n} Anhänge in der Liste.').split('{')[0]
+        if errs and isinstance(text, str) and pre and text.startswith(pre):
+            text += '  ⚠ ' + ' | '.join(_('Konto {n}: {fehler}').format(n=n, fehler=e.splitlines()[0][:80])
+                                        for n, e in sorted(errs.items()))
+    except Exception:
+        pass
+    return _orig_status_30(self, text, *args, **kwargs)
+
+
+MainWindow.status = _status_30
+
+
+# ===========================================================================
+# Erweiterung 3.1 Oberfläche
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 3.1
+#  * Druckknopf „Markierte drucken“ als deutlicher blauer Hauptknopf (hell + dunkel)
+#  * Farben werden beim Wechsel des Designs neu angewendet
+#  * Spalte „Konto“, Spalten per Ziehen verschiebbar (Reihenfolge wird gespeichert)
+#  * Anbieterliste nach Verbreitung sortiert, Microsoft direkt nach Gmail
+#  * Lizenz-Link in der Fußzeile mit gutem Kontrast
+# ---------------------------------------------------------------------------
+
+
+import weakref as _weakref
+
+_V31_TR = {
+    'Markierte drucken': {'en': 'Print selected', 'fr': 'Imprimer la sélection', 'es': 'Imprimir selección',
+                          'it': 'Stampa selezionati', 'nl': 'Selectie afdrukken', 'pl': 'Drukuj zaznaczone'},
+    'Konto': {'en': 'Account', 'fr': 'Compte', 'es': 'Cuenta', 'it': 'Account', 'nl': 'Account', 'pl': 'Konto'},
+    'Spalten lassen sich mit der Maus verschieben.': {'en': 'Columns can be rearranged by dragging.'},
+}
+try:
+    for _de, _tr in _V31_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {})[_de] = _txt
+except Exception:
+    pass
+
+
+# ---- Anbieterliste nach Verbreitung ---------------------------------------------
+
+_MS_PROVIDER = (MS_LABEL, MS_IMAP_HOST, MS_IMAP_PORT,
+                'Anmeldung im Browser bei Microsoft.', ' '.join(sorted(MS_DOMAINS)))
+
+_PROVIDER_ORDER = [
+    'Gmail / Google Workspace', MS_LABEL, 'GMX', 'WEB.DE', 'T-Online / Telekom', 'Yahoo Mail',
+    'iCloud Mail', 'IONOS (1&1)', 'freenet', 'Vodafone / Arcor', 'AOL Mail', 'mail.de', 'Posteo',
+    'mailbox.org', 'STRATO', 'mail.com', 'A1 (Österreich)', 'Bluewin / Swisscom', 'Proton Mail (Bridge)',
+    'Zoho Mail (EU)', 'Zoho Mail', 'Fastmail', '1blu', 'Hetzner', 'Hostinger',
+    'Orange', 'Free', 'SFR', 'La Poste', 'Libero', 'Virgilio', 'KPN', 'Ziggo',
+    'WP Poczta', 'Onet Poczta', 'Interia', 'o2.pl', 'Seznam', 'Yandex Mail', 'Mail.ru',
+]
+
+
+def _reorder_providers():
+    items = list(PROVIDERS)
+    if not any(p[0] == MS_LABEL for p in items):
+        items.append(_MS_PROVIDER)
+    rank = {name: i for i, name in enumerate(_PROVIDER_ORDER)}
+    other = [p for p in items if p[1] == '' and p[0].startswith('Anderer')]
+    rest = [p for p in items if p not in other]
+    rest.sort(key=lambda p: rank.get(p[0], len(rank)))
+    PROVIDERS[:] = rest + other
+
+
+try:
+    _reorder_providers()
+except Exception:
+    traceback.print_exc()
+
+
+# ---- Farben: Druckknopf + Lizenz-Link, neu anwenden bei Designwechsel ----------------
+
+_MAIN_WINDOWS = _weakref.WeakSet()
+
+
+def _is_dark_now():
+    try:
+        return QApplication.instance().palette().window().color().lightness() < 128
+    except Exception:
+        return False
+
+
+_PRIMARY_QSS = (
+    'QPushButton { font-weight: bold; padding: 6px 16px; color: #ffffff; background: #1a73e8;'
+    ' border: 1px solid #1666cf; border-radius: 4px; }'
+    'QPushButton:hover { background: #1666cf; }'
+    'QPushButton:pressed { background: #0f52a8; }'
+    'QPushButton:disabled { color: %s; background: %s; border-color: %s; }'
+)
+
+
+def _restyle(win):
+    dark = _is_dark_now()
+    try:
+        dis = ('#8a9199', '#3a3d42', '#3a3d42') if dark else ('#9aa1a9', '#e8eaed', '#dadce0')
+        win.btn_print.setStyleSheet(_PRIMARY_QSS % dis)
+    except Exception:
+        pass
+    link = '#8ab4f8' if dark else '#0b57d0'
+    try:
+        win.btn_license.setStyleSheet(
+            'QPushButton { padding: 0px 6px; border: none; background: transparent; text-decoration: underline;'
+            f' color: {link}; }}'
+            f'QPushButton:hover {{ color: {"#aecbfa" if dark else "#0842a0"}; }}')
+    except Exception:
+        pass
+    try:
+        if getattr(win, 'lbl_support', None) is not None:
+            win.lbl_support.setText(f'{_("Support:")} <a href="mailto:{SUPPORT_EMAIL}" style="color:{link}">{SUPPORT_EMAIL}</a>')
+    except Exception:
+        pass
+    try:
+        win.update_license_label()
+    except Exception:
+        pass
+
+
+def _repolish_all():
+    app = QApplication.instance()
+    if app is None:
+        return
+    for w in app.allWidgets():
+        try:
+            ss = w.styleSheet()
+            if ss:
+                w.setStyleSheet(ss)          # Widgets mit eigenem Stil übernehmen die neue Palette
+        except Exception:
+            pass
+    for win in list(_MAIN_WINDOWS):
+        _restyle(win)
+
+
+_apply_appearance_30 = apply_appearance
+
+
+def apply_appearance(app, settings):
+    res = _apply_appearance_30(app, settings)
+    try:
+        _repolish_all()
+    except Exception:
+        traceback.print_exc()
+    return res
+
+
+# ---- Spalte „Konto“ -------------------------------------------------------------
+
+def _account_col(win):
+    return getattr(win, '_konto_col', None)
+
+
+def _account_names():
+    names = {}
+    for n in range(1, MAX_ACCOUNTS + 1):
+        acc = load_json(account_file_n(n), {})
+        names[n] = acc.get('user') or ''
+    return names
+
+
+def _account_of(msg_id, names, primary_email=''):
+    mid = str(msg_id or '')
+    for n, pre in _EXTRA_PREFIX.items():
+        if mid.startswith(pre):
+            return names.get(n) or _('Konto {n}').format(n=n)
+    return names.get(1) or primary_email or _('Hauptkonto')
+
+
+_refresh_table_30 = MainWindow.refresh_table
+
+
+def _refresh_table_31(self, *args, **kwargs):
+    res = _refresh_table_30(self, *args, **kwargs)
+    col = _account_col(self)
+    if col is None or getattr(self, '_ppm_table_dirty', False):
+        return res
+    try:
+        names = _account_names()
+        prim = getattr(getattr(self, 'gmail', None), 'email', '') or ''
+        printed = self.state.get('printed', {})
+        items = getattr(self, 'items', []) or []
+        for r in range(self.table.rowCount()):
+            a = items[r] if r < len(items) else {}
+            txt = _account_of(a.get('msg_id'), names, prim)
+            it = QTableWidgetItem(txt)
+            it.setToolTip(txt)
+            it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+            if a.get('key') in printed:
+                it.setForeground(Qt.gray)
+            self.table.setItem(r, col, it)
+    except Exception:
+        traceback.print_exc()
+    return res
+
+
+MainWindow.refresh_table = _refresh_table_31
+
+
+# ---- Einstellungen: Spaltenanordnung speichern ---------------------------------------
+
+_save_settings_30 = MainWindow.save_settings
+
+
+def _save_settings_31(self, *args, **kwargs):
+    try:
+        hh = self.table.horizontalHeader()
+        self.settings['header_state'] = bytes(hh.saveState().toBase64()).decode('ascii')
+    except Exception:
+        pass
+    return _save_settings_30(self, *args, **kwargs)
+
+
+MainWindow.save_settings = _save_settings_31
+
+_init_31_orig = MainWindow.__init__
+
+
+def _init_31(self, *args, **kwargs):
+    _init_31_orig(self, *args, **kwargs)
+    _MAIN_WINDOWS.add(self)
+    # Druckknopf umbenennen
+    try:
+        self.btn_print.setText(_('Markierte drucken'))
+    except Exception:
+        pass
+    # Spalte „Konto“ anhängen, Spalten verschiebbar machen
+    try:
+        t = self.table
+        col = t.columnCount()
+        t.setColumnCount(col + 1)
+        t.setHorizontalHeaderItem(col, QTableWidgetItem(_('Konto')))
+        self._konto_col = col
+        hh = t.horizontalHeader()
+        hh.setSectionsMovable(True)
+        hh.setFirstSectionMovable(False)
+        hh.setSectionResizeMode(col, QHeaderView.Interactive)
+        t.setColumnWidth(col, 170)
+        hh.setToolTip(_('Spalten lassen sich mit der Maus verschieben.'))
+        state = self.settings.get('header_state')
+        if state:
+            hh.restoreState(QByteArray.fromBase64(state.encode('ascii')))
+            hh.setSectionsMovable(True)
+        hh.sectionMoved.connect(lambda *_a: QTimer.singleShot(0, self.save_settings))
+        _refresh_table_31(self)
+    except Exception:
+        traceback.print_exc()
+    # Support-Adresse klein in der Fußzeile
+    try:
+        if SUPPORT_EMAIL:
+            self.lbl_support = QLabel()
+            self.lbl_support.setOpenExternalLinks(False)
+            self.lbl_support.linkActivated.connect(lambda _l: open_support_mail(self))
+            self.lbl_support.setToolTip(_('Support kontaktieren …'))
+            f = self.lbl_support.font()
+            f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
+            self.lbl_support.setFont(f)
+            sb = self.statusBar()
+            sb.insertPermanentWidget(0, self.lbl_support)
+    except Exception:
+        traceback.print_exc()
+    _restyle(self)
+
+
+MainWindow.__init__ = _init_31
+
+
+# ===========================================================================
+# Erweiterung 3.1 Updates über GitHub
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# Updates über GitHub-Releases (n0va49/anhang-drucker)
+#  * „? → Nach Updates suchen …“ und automatische Prüfung (höchstens 1× pro Tag)
+#  * lädt die passende Datei (Ordner-Version als zip oder Einzeldatei-exe),
+#    prüft die SHA-256-Prüfsumme, ersetzt das Programm nach dem Beenden und
+#    startet es neu
+# ---------------------------------------------------------------------------
+
+UPDATE_REPO = 'n0va49/anhang-drucker'
+UPDATE_API = f'https://api.github.com/repos/{UPDATE_REPO}/releases/latest'
+UPDATE_PAGE = f'https://github.com/{UPDATE_REPO}/releases/latest'
+UPDATE_ASSET_ZIP = 'PrintPilotMail-win64.zip'
+UPDATE_ASSET_EXE = 'PrintPilotMail.exe'
+UPDATE_CHECK_INTERVAL = 24 * 3600
+
+import re as _re
+import zipfile as _zipfile
+import tempfile as _tempfile
+
+_UPD_TR = {
+    'Nach Updates suchen …': {'en': 'Check for updates …'},
+    'Automatisch nach Updates suchen': {'en': 'Check for updates automatically'},
+    'Sie haben die neueste Version ({version}).': {'en': 'You have the latest version ({version}).'},
+    'Version {neu} ist verfügbar (installiert: {alt}).': {'en': 'Version {neu} is available (installed: {alt}).'},
+    'Jetzt installieren? Das Programm wird dazu kurz beendet und danach neu gestartet.': {
+        'en': 'Install now? The program will close briefly and restart afterwards.'},
+    'Installieren': {'en': 'Install'},
+    'Später': {'en': 'Later'},
+    'Diese Version überspringen': {'en': 'Skip this version'},
+    'Update wird geladen …': {'en': 'Downloading update …'},
+    'Update konnte nicht geladen werden: {fehler}': {'en': 'Update could not be downloaded: {fehler}'},
+    'Prüfsumme stimmt nicht – Update verworfen.': {'en': 'Checksum mismatch – update discarded.'},
+    'Für diese Version gibt es keine passende Datei im Release.': {'en': 'The release has no matching file for this version.'},
+    'Update-Prüfung fehlgeschlagen: {fehler}': {'en': 'Update check failed: {fehler}'},
+    'Neue Version {version} verfügbar – „?“ → „Nach Updates suchen …“': {
+        'en': 'New version {version} available – “?” → “Check for updates …”'},
+    'Neuerungen': {'en': 'What’s new'},
+}
+try:
+    for _de, _tr in _UPD_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {})[_de] = _txt
+except Exception:
+    pass
+
+
+def _version_tuple(v):
+    nums = _re.findall(r'\d+', str(v or ''))
+    return tuple(int(x) for x in nums[:4]) or (0,)
+
+
+def _http_get(url, timeout=20, accept='application/vnd.github+json'):
+    req = _urlrequest.Request(url, headers={'User-Agent': f'PrintPilotMail/{APP_VERSION}', 'Accept': accept})
+    return _urlrequest.urlopen(req, timeout=timeout)
+
+
+def fetch_latest_release():
+    with _http_get(UPDATE_API) as r:
+        rel = json.loads(r.read().decode('utf-8'))
+    tag = rel.get('tag_name') or ''
+    return {
+        'version': tag.lstrip('vV') or rel.get('name', ''),
+        'notes': (rel.get('body') or '').strip(),
+        'url': rel.get('html_url') or UPDATE_PAGE,
+        'assets': {a.get('name'): a for a in rel.get('assets', [])},
+    }
+
+
+def _install_mode():
+    """'onedir' (Ordner mit _internal), 'onefile' (eine exe) oder None (Quelltext)."""
+    if not getattr(sys, 'frozen', False):
+        return None
+    exe_dir = os.path.dirname(sys.executable)
+    meipass = getattr(sys, '_MEIPASS', '') or ''
+    if os.path.normcase(os.path.abspath(meipass)).startswith(os.path.normcase(os.path.join(exe_dir, '_internal'))):
+        return 'onedir'
+    return 'onefile'
+
+
+def _dir_writable(d):
+    try:
+        fd, p = _tempfile.mkstemp(prefix='.ppm_w_', dir=d)
+        os.close(fd)
+        os.remove(p)
+        return True
+    except Exception:
+        return False
+
+
+def _download(url, dest, progress=None, expected_sha256=None):
+    h = _hashlib.sha256()
+    with _http_get(url, timeout=60, accept='application/octet-stream') as r:
+        total = int(r.headers.get('Content-Length') or 0)
+        done = 0
+        with open(dest, 'wb') as f:
+            while True:
+                chunk = r.read(256 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                h.update(chunk)
+                done += len(chunk)
+                if progress:
+                    if progress(done, total) is False:
+                        raise MsAuthError(_('Anmeldung abgebrochen.'))
+    if expected_sha256 and h.hexdigest().lower() != expected_sha256.lower():
+        try:
+            os.remove(dest)
+        except Exception:
+            pass
+        raise RuntimeError(_('Prüfsumme stimmt nicht – Update verworfen.'))
+
+
+def _write_cmd(path, lines):
+    with open(path, 'w', encoding='utf-8', errors='replace', newline='') as f:
+        f.write('\r\n'.join(lines) + '\r\n')
+
+
+def _launch_installer(cmd_path, elevate):
+    if os.name != 'nt':
+        return
+    import ctypes
+    verb = 'runas' if elevate else 'open'
+    rc = ctypes.windll.shell32.ShellExecuteW(None, verb, 'cmd.exe', f'/c "{cmd_path}"', None, 0)
+    if rc <= 32:
+        raise RuntimeError(f'ShellExecute {rc}')
+
+
+def prepare_update(info, progress=None):
+    """Lädt das Update und legt ein Installationsskript an. Gibt (cmd_pfad, admin_nötig) zurück."""
+    mode = _install_mode()
+    exe = sys.executable
+    app = os.path.dirname(exe)
+    pid = os.getpid()
+    work = _tempfile.mkdtemp(prefix='PrintPilotMail_update_')
+    name = UPDATE_ASSET_ZIP if mode == 'onedir' else UPDATE_ASSET_EXE
+    asset = info['assets'].get(name)
+    if asset is None and mode == 'onedir':
+        asset = info['assets'].get(UPDATE_ASSET_EXE)
+        name = UPDATE_ASSET_EXE
+        mode = 'onefile'
+    if asset is None:
+        raise RuntimeError(_('Für diese Version gibt es keine passende Datei im Release.'))
+    digest = (asset.get('digest') or '')
+    sha = digest.split(':', 1)[1] if digest.lower().startswith('sha256:') else None
+    dl = os.path.join(work, name)
+    _download(asset['browser_download_url'], dl, progress, sha)
+
+    wait = [
+        '@echo off', 'chcp 65001 >nul',
+        ':warte',
+        f'tasklist /NH /FI "PID eq {pid}" 2>nul | find " {pid} " >nul && (ping -n 2 127.0.0.1 >nul & goto warte)',
+    ]
+    if mode == 'onedir':
+        src = os.path.join(work, 'neu')
+        with _zipfile.ZipFile(dl) as z:
+            z.extractall(src)
+        # Inhalt liegt im zip in einem Ordner „PrintPilotMail“ oder direkt
+        entries = os.listdir(src)
+        if len(entries) == 1 and os.path.isdir(os.path.join(src, entries[0])):
+            src = os.path.join(src, entries[0])
+        new_exe = next((os.path.join(src, f) for f in os.listdir(src) if f.lower().endswith('.exe')), None)
+        if not new_exe or not os.path.isdir(os.path.join(src, '_internal')):
+            raise RuntimeError(_('Für diese Version gibt es keine passende Datei im Release.'))
+        lines = wait + [
+            f'robocopy "{os.path.join(src, "_internal")}" "{os.path.join(app, "_internal")}" /E /R:5 /W:1 /NFL /NDL /NJH /NJS >nul',
+            'if %ERRORLEVEL% GEQ 8 goto fehler',
+            ':kopiere',
+            f'copy /Y "{new_exe}" "{exe}" >nul || (ping -n 2 127.0.0.1 >nul & goto kopiere)',
+            f'start "" "{exe}"',
+            f'rmdir /S /Q "{work}"',
+            'exit /b 0',
+            ':fehler',
+            f'start "" "{exe}"',
+            'exit /b 1',
+        ]
+    else:
+        lines = wait + [
+            ':kopiere',
+            f'copy /Y "{dl}" "{exe}" >nul || (ping -n 2 127.0.0.1 >nul & goto kopiere)',
+            f'start "" "{exe}"',
+            f'rmdir /S /Q "{work}"',
+        ]
+    cmd = os.path.join(_tempfile.gettempdir(), f'PrintPilotMail_update_{pid}.cmd')
+    _write_cmd(cmd, lines)
+    return cmd, not _dir_writable(app)
+
+
+def _update_dialog(win, info):
+    box = QMessageBox(win)
+    box.setWindowTitle(APP_NAME)
+    box.setIcon(QMessageBox.Information)
+    box.setText(_('Version {neu} ist verfügbar (installiert: {alt}).').format(neu=info['version'], alt=APP_VERSION))
+    box.setInformativeText(_('Jetzt installieren? Das Programm wird dazu kurz beendet und danach neu gestartet.'))
+    if info['notes']:
+        box.setDetailedText(info['notes'][:4000])
+    b_inst = box.addButton(_('Installieren'), QMessageBox.AcceptRole)
+    b_skip = box.addButton(_('Diese Version überspringen'), QMessageBox.DestructiveRole)
+    box.addButton(_('Später'), QMessageBox.RejectRole)
+    box.setDefaultButton(b_inst)
+    box.exec()
+    if box.clickedButton() is b_inst:
+        return 'install'
+    if box.clickedButton() is b_skip:
+        return 'skip'
+    return 'later'
+
+
+def _do_install(win, info):
+    if _install_mode() is None:
+        QDesktopServices.openUrl(QUrl(info['url']))
+        return
+    dlg = QProgressDialog(_('Update wird geladen …'), _('Abbrechen'), 0, 100, win)
+    dlg.setWindowTitle(APP_NAME)
+    dlg.setWindowModality(Qt.WindowModal)
+    dlg.setMinimumDuration(0)
+    dlg.setValue(0)
+    state = {'done': 0, 'total': 0, 'cancel': False, 'result': None, 'error': None}
+
+    def prog(done, total):
+        state['done'], state['total'] = done, total
+        return not state['cancel']
+
+    def job():
+        try:
+            state['result'] = prepare_update(info, prog)
+        except Exception as e:
+            state['error'] = e
+
+    t = _threading.Thread(target=job, daemon=True)
+    t.start()
+    while t.is_alive():
+        QApplication.processEvents()
+        if dlg.wasCanceled():
+            state['cancel'] = True
+        if state['total']:
+            dlg.setValue(int(state['done'] * 100 / state['total']))
+        t.join(0.05)
+    dlg.close()
+    if state['cancel']:
+        return
+    if state['error'] is not None:
+        QMessageBox.warning(win, APP_NAME, _('Update konnte nicht geladen werden: {fehler}').format(fehler=state['error']))
+        return
+    cmd, elevate = state['result']
+    try:
+        win.save_settings()
+        win.save_state()
+    except Exception:
+        pass
+    try:
+        _launch_installer(cmd, elevate)
+    except Exception as e:
+        QMessageBox.warning(win, APP_NAME, _('Update konnte nicht geladen werden: {fehler}').format(fehler=e))
+        return
+    win.quit_app()
+
+
+def _check_updates(self, silent=False):
+    if getattr(self, '_ppm_update_running', False):
+        return
+    self._ppm_update_running = True
+    res = {}
+
+    def job():
+        try:
+            res['info'] = fetch_latest_release()
+        except Exception as e:
+            res['error'] = e
+
+    def finish():
+        self._ppm_update_running = False
+        self.settings['update_last_check'] = int(time.time())
+        try:
+            self.save_settings()
+        except Exception:
+            pass
+        if 'error' in res:
+            if not silent:
+                QMessageBox.warning(self, APP_NAME, _('Update-Prüfung fehlgeschlagen: {fehler}').format(fehler=res['error']))
+            return
+        info = res['info']
+        newer = _version_tuple(info['version']) > _version_tuple(APP_VERSION)
+        if not newer:
+            if not silent:
+                QMessageBox.information(self, APP_NAME, _('Sie haben die neueste Version ({version}).').format(version=APP_VERSION))
+            return
+        if silent and self.settings.get('update_skip') == info['version']:
+            return
+        if silent and not self.isVisible():
+            # im Tray: nur Hinweis, nichts installieren
+            try:
+                if self.tray:
+                    self.tray.showMessage(APP_NAME, _('Neue Version {version} verfügbar – „?“ → „Nach Updates suchen …“').format(version=info['version']), app_icon(), 10000)
+            except Exception:
+                pass
+            return
+        choice = _update_dialog(self, info)
+        if choice == 'skip':
+            self.settings['update_skip'] = info['version']
+            self.save_settings()
+        elif choice == 'install':
+            _do_install(self, info)
+
+    t = _threading.Thread(target=job, daemon=True)
+    t.start()
+
+    def poll():
+        if t.is_alive():
+            QTimer.singleShot(200, poll)
+        else:
+            finish()
+    QTimer.singleShot(200, poll)
+
+
+MainWindow.check_updates = _check_updates
+
+_init_upd_orig = MainWindow.__init__
+
+
+def _init_upd(self, *args, **kwargs):
+    _init_upd_orig(self, *args, **kwargs)
+    try:
+        m_help = None
+        for act in self.menuBar().actions():
+            if act.text().replace('&', '') == '?':
+                m_help = act.menu()
+        if m_help is not None:
+            acts = m_help.actions()
+            about = acts[-1] if acts else None
+            a_chk = QAction(_('Nach Updates suchen …'), self)
+            a_chk.triggered.connect(lambda: self.check_updates(False))
+            a_auto = QAction(_('Automatisch nach Updates suchen'), self)
+            a_auto.setCheckable(True)
+            a_auto.setChecked(bool(self.settings.get('update_auto', True)))
+
+            def _toggle(v):
+                self.settings['update_auto'] = bool(v)
+                self.save_settings()
+            a_auto.toggled.connect(_toggle)
+            if about is not None:
+                m_help.insertAction(about, a_chk)
+                m_help.insertAction(about, a_auto)
+                m_help.insertSeparator(about)
+            else:
+                m_help.addAction(a_chk)
+                m_help.addAction(a_auto)
+    except Exception:
+        traceback.print_exc()
+    try:
+        if self.settings.get('update_auto', True) and _install_mode() is not None:
+            last = int(self.settings.get('update_last_check') or 0)
+            if time.time() - last > UPDATE_CHECK_INTERVAL:
+                QTimer.singleShot(15000, lambda: self.check_updates(True))
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_upd
 
 
 if __name__ == "__main__":
