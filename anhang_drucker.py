@@ -40,15 +40,18 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "Anhang-Drucker"
-APP_VERSION = "2.3"
+APP_VERSION = "2.4"
 TRIAL_DAYS = 3
-SHOP_URL = ""  # z. B. Link zur Verkaufsseite; leer = kein Kaufen-Knopf
+SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
 COPYRIGHT_YEAR = 2026
-try:
-    from kontakt import SUPPORT_EMAIL  # wird beim Bauen aus der GitHub-Variable SUPPORT_EMAIL erzeugt
+SUPPORT_EMAIL = ""
+try:  # wird beim Bauen aus den GitHub-Variablen SUPPORT_EMAIL und SHOP_URL erzeugt
+    import kontakt
+    SUPPORT_EMAIL = getattr(kontakt, "SUPPORT_EMAIL", "") or SUPPORT_EMAIL
+    SHOP_URL = getattr(kontakt, "SHOP_URL", "") or SHOP_URL
 except ImportError:
-    SUPPORT_EMAIL = ""
+    pass
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 STATE_VERSION = 2
 MIN_TEXT_IMAGE = 15 * 1024  # kleinere Bilder im Text gelten als Logo/Symbol
@@ -1202,9 +1205,10 @@ class LicenseState:
     def __init__(self):
         self.data = load_json(LICENSE_FILE(), {})
         self.serial = None
+        self.expires = None
         if self.data.get("key"):
             try:
-                self.serial = lizenz.pruefen(self.data["key"])
+                self.serial, self.expires = lizenz.pruefen(self.data["key"])
             except lizenz.LizenzFehler:
                 self.serial = None
         first = self._first_start()
@@ -1236,7 +1240,19 @@ class LicenseState:
 
     @property
     def licensed(self):
-        return bool(self.serial)
+        return bool(self.serial) and not self.expired
+
+    @property
+    def expired(self):
+        return bool(self.serial) and self.days_left < 0
+
+    @property
+    def days_left(self):
+        from datetime import date
+        return (self.expires - date.today()).days if self.expires else 0
+
+    def expiry_text(self):
+        return self.expires.strftime("%d.%m.%Y") if self.expires else ""
 
     @property
     def name(self):
@@ -1244,22 +1260,31 @@ class LicenseState:
 
     @property
     def may_print(self):
-        return self.licensed or self.trial_left > 0
+        if self.serial:
+            return not self.expired
+        return self.trial_left > 0
 
     def activate(self, key, name=""):
-        serial = lizenz.pruefen(key)
+        serial, expires = lizenz.pruefen(key)
+        from datetime import date
+        if expires < date.today():
+            raise lizenz.LizenzFehler(_("Lizenz abgelaufen am {datum}").format(datum=expires.strftime("%d.%m.%Y")))
         self.data["key"] = lizenz.normalisieren(key)
         self.data["name"] = name.strip()
         save_json(LICENSE_FILE(), self.data)
-        self.serial = serial
+        self.serial, self.expires = serial, expires
         return serial
 
     def label(self):
+        if self.expired:
+            return _("Lizenz abgelaufen am {datum}").format(datum=self.expiry_text())
         if self.licensed:
             nr = f"{self.serial:06d}"
             if self.name:
-                return _("Lizenziert für: {name}").format(name=self.name) + f" ({_('Nr.')} {nr})"
-            return _("Lizenziert (Nr. {nr})").format(nr=nr)
+                txt = _("Lizenziert für: {name}").format(name=self.name) + f" ({_('Nr.')} {nr})"
+            else:
+                txt = _("Lizenziert (Nr. {nr})").format(nr=nr)
+            return txt + " – " + _("gültig bis {datum}").format(datum=self.expiry_text())
         if self.trial_left > 0:
             return (_("Testversion: noch 1 Tag") if self.trial_left == 1 else
                     _("Testversion: noch {n} Tage").format(n=self.trial_left))
@@ -1278,12 +1303,17 @@ class LicenseDialog(QDialog):
         info.setTextFormat(Qt.RichText)
         info.setOpenExternalLinks(True)
         txt = f"<b>{lic.label()}</b><br><br>"
-        if not lic.licensed:
+        txt += _("Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.") + "<br><br>"
+        if lic.licensed and lic.days_left <= 30 and SHOP_URL:
+            txt += _("Lizenz verlängern:") + f' <a href="{SHOP_URL}">{SHOP_URL}</a><br><br>'
+        if not lic.licensed and not lic.expired:
             txt += _("Sie können {app} {n} Tage kostenlos und ohne Einschränkung testen. "
                      "Danach ist zum Drucken ein Lizenzschlüssel nötig. Die Liste und die Vorschau "
                      "funktionieren weiterhin.").format(app=APP_NAME, n=TRIAL_DAYS) + "<br><br>"
             if SHOP_URL:
                 txt += _("Lizenz kaufen:") + f' <a href="{SHOP_URL}">{SHOP_URL}</a><br><br>'
+        if lic.expired and SHOP_URL:
+            txt += _("Lizenz verlängern:") + f' <a href="{SHOP_URL}">{SHOP_URL}</a><br><br>'
         if SUPPORT_EMAIL:
             txt += _("Fragen:") + f' <a href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a><br><br>'
         txt += _("Lizenzschlüssel hier einfügen:")
@@ -1660,6 +1690,7 @@ class MainWindow(QMainWindow):
         self.update_license_label()
         self.load_cached_items()
         QTimer.singleShot(300, self.try_auto_login)
+        QTimer.singleShot(800, self.check_license_expiry)
 
     # ---------------- Menüs, Infobereich ------------------------------
     def build_menus(self):
@@ -1680,7 +1711,7 @@ class MainWindow(QMainWindow):
         a = m_lic.addAction(_("Lizenz anzeigen / eingeben …"))
         a.triggered.connect(self.on_license)
         if SHOP_URL:
-            a = m_lic.addAction(_("Lizenz kaufen …"))
+            a = m_lic.addAction(_("Lizenz kaufen / verlängern …"))
             a.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(SHOP_URL)))
 
         m_help = mb.addMenu("?")
@@ -1753,13 +1784,55 @@ class MainWindow(QMainWindow):
     # ---------------- Lizenz ---------------------------------------
     def update_license_label(self):
         self.lbl_license.setText(self.lic.label())
-        color = "#2e7d32" if self.lic.licensed else ("#e65100" if self.lic.may_print else "#c62828")
+        if self.lic.licensed and self.lic.days_left > 30:
+            color = "#2e7d32"
+        elif self.lic.may_print:
+            color = "#e65100"
+        else:
+            color = "#c62828"
         self.lbl_license.setStyleSheet(f"color: {color}; font-weight: bold;")
         self.btn_license.setText(_("Lizenz …") if self.lic.licensed else _("Lizenz eingeben / kaufen …"))
         title = f"{APP_NAME} {APP_VERSION}"
         if not self.lic.licensed:
             title += " – " + self.lic.label()
         self.setWindowTitle(title)
+
+    def check_license_expiry(self):
+        """Hinweis 1 Monat und 1 Woche vor Ablauf (je einmal) und bei abgelaufener Lizenz."""
+        import html as h
+        lic = self.lic
+        if not lic.serial:
+            return
+        link = f'<br><br><a href="{h.escape(SHOP_URL)}">{h.escape(SHOP_URL)}</a>' if SHOP_URL else ""
+        if lic.expired:
+            text = h.escape(_("Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern."))
+        elif lic.days_left <= 30:
+            stage = "7" if lic.days_left <= 7 else "30"
+            flag = f"hinweis_{stage}_{lic.data.get('key')}"
+            if lic.data.get(flag):
+                return
+            lic.data[flag] = 1
+            save_json(LICENSE_FILE(), lic.data)
+            text = h.escape(_("Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, "
+                              "damit Sie weiter drucken können.").format(n=max(lic.days_left, 0), datum=lic.expiry_text()))
+        else:
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle(APP_NAME + " – " + _("Lizenz"))
+        box.setIcon(QMessageBox.Warning if lic.expired or lic.days_left <= 7 else QMessageBox.Information)
+        box.setTextFormat(Qt.RichText)
+        box.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        box.setText(text + link)
+        btn_buy = box.addButton(_("Lizenz verlängern …"), QMessageBox.AcceptRole) if SHOP_URL else None
+        btn_key = box.addButton(_("Lizenz anzeigen / eingeben …"), QMessageBox.ActionRole)
+        box.addButton(_("Schließen"), QMessageBox.RejectRole)
+        if not self.isVisible():
+            self.show_from_tray()
+        box.exec()
+        if btn_buy is not None and box.clickedButton() is btn_buy:
+            QDesktopServices.openUrl(QUrl(SHOP_URL))
+        elif box.clickedButton() is btn_key:
+            self.on_license()
 
     def on_license(self):
         LicenseDialog(self, self.lic).exec()
@@ -1768,9 +1841,12 @@ class MainWindow(QMainWindow):
     def check_license(self):
         if self.lic.may_print:
             return True
-        QMessageBox.information(self, APP_NAME,
-                                _("Die Testphase ist abgelaufen.") + "\n\n" +
-                                _("Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben."))
+        if self.lic.expired:
+            msg = _("Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.")
+        else:
+            msg = (_("Die Testphase ist abgelaufen.") + "\n\n" +
+                   _("Zum Drucken und Speichern bitte einen Lizenzschlüssel eingeben."))
+        QMessageBox.information(self, APP_NAME, msg)
         self.on_license()
         return self.lic.may_print
 

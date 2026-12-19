@@ -22,8 +22,9 @@ jobs:
         shell: pwsh
         env:
           SUPPORT_EMAIL: ${{ vars.SUPPORT_EMAIL }}
+          SHOP_URL: ${{ vars.SHOP_URL }}
         run: |
-          "SUPPORT_EMAIL = `"$env:SUPPORT_EMAIL`"" | Out-File -Encoding utf8 kontakt.py
+          "SUPPORT_EMAIL = `"$env:SUPPORT_EMAIL`"`nSHOP_URL = `"$env:SHOP_URL`"" | Out-File -Encoding utf8 kontakt.py
       - name: AnhangDrucker.exe bauen
         run: python -m PyInstaller --noconfirm --onefile --windowed --icon icon.ico --hidden-import kontakt --name AnhangDrucker --collect-data googleapiclient --collect-binaries pypdfium2_raw --collect-data pypdfium2 --exclude-module tkinter anhang_drucker.py
       - name: LizenzGenerator.exe bauen

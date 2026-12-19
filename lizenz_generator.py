@@ -22,7 +22,7 @@ def base_dir():
 
 
 CSV = os.path.join(base_dir(), "lizenzen.csv")
-HEADER = ["Nr", "Datum", "Name", "E-Mail", "Bestellnummer", "Lizenzschlüssel"]
+HEADER = ["Nr", "Datum", "Gültig bis", "Name", "E-Mail", "Bestellnummer", "Lizenzschlüssel"]
 
 
 def last_serial():
@@ -52,20 +52,34 @@ def to_clipboard(text):
     return False
 
 
-def make(serial):
-    code = lizenz.erzeugen(serial)
-    assert lizenz.pruefen(code) == serial  # Gegenprobe
+def make(serial, until):
+    code = lizenz.erzeugen(serial, until)
+    assert lizenz.pruefen(code) == (serial, until)  # Gegenprobe
     return code
+
+
+def ask_until():
+    default = dt.date.today() + dt.timedelta(days=lizenz.STANDARD_TAGE)
+    txt = input(f"Gültig bis (TT.MM.JJJJ, Enter = {default:%d.%m.%Y}): ").strip()
+    if not txt:
+        return default
+    try:
+        return dt.datetime.strptime(txt, "%d.%m.%Y").date()
+    except ValueError:
+        print("Ungültiges Datum, nehme", default.strftime("%d.%m.%Y"))
+        return default
 
 
 def single():
     name = input("Kundenname (Firma oder Person): ").strip()
     email = input("E-Mail des Kunden (nur für deine Liste, optional): ").strip()
     order = input("Bestellnummer (optional): ").strip()
+    print("Tipp Verlängerung: als Datum das alte Ablaufdatum + 1 Jahr eingeben.")
+    until = ask_until()
     nr = last_serial() + 1
-    code = make(nr)
-    append([[nr, dt.date.today().strftime("%d.%m.%Y"), name, email, order, code]])
-    print(f"\nLizenz Nr. {nr:06d}:\n\n    {code}\n")
+    code = make(nr, until)
+    append([[nr, dt.date.today().strftime("%d.%m.%Y"), until.strftime("%d.%m.%Y"), name, email, order, code]])
+    print(f"\nLizenz Nr. {nr:06d}, gültig bis {until:%d.%m.%Y}:\n\n    {code}\n")
     if to_clipboard(code):
         print("(in die Zwischenablage kopiert)\n")
 
@@ -76,10 +90,13 @@ def batch():
     except ValueError:
         print("Bitte eine Zahl eingeben.\n")
         return
+    print("Achtung: Das Ablaufdatum steht fest im Schlüssel und zählt nicht erst ab dem Kauf.")
+    print("Erzeuge Vorrat daher nur für die nächsten Wochen (z. B. 20 Stück).")
+    until = ask_until()
     start = last_serial() + 1
     today = dt.date.today().strftime("%d.%m.%Y")
-    codes = [make(start + i) for i in range(n)]
-    append([[start + i, today, "(Vorrat)", "", "", c] for i, c in enumerate(codes)])
+    codes = [make(start + i, until) for i in range(n)]
+    append([[start + i, today, until.strftime("%d.%m.%Y"), "(Vorrat)", "", "", c] for i, c in enumerate(codes)])
     out = os.path.join(base_dir(), f"schluessel_{start:06d}-{start + n - 1:06d}.txt")
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(codes) + "\n")

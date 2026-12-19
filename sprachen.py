@@ -3832,6 +3832,178 @@ TR['tr'].update({
 })
 
 
+TR['en'].update({
+    'Lizenz abgelaufen am {datum}':
+        'License expired on {datum}',
+    'gültig bis {datum}':
+        'valid until {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Each license is valid for 1 year. After that it can be renewed.',
+    'Lizenz verlängern:':
+        'Renew license:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'The license has expired. Please renew it to print and save.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Your license expires in {n} days (on {datum}). Please renew it in time so you can keep printing.',
+    'Lizenz verlängern …':
+        'Renew license …',
+    'Lizenz kaufen / verlängern …':
+        'Buy / renew license …',
+})
+
+TR['fr'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Licence expirée le {datum}',
+    'gültig bis {datum}':
+        "valable jusqu'au {datum}",
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Chaque licence est valable 1 an. Elle peut ensuite être renouvelée.',
+    'Lizenz verlängern:':
+        'Renouveler la licence :',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'La licence a expiré. Veuillez la renouveler pour imprimer et enregistrer.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Votre licence expire dans {n} jours (le {datum}). Renouvelez-la à temps pour continuer à imprimer.',
+    'Lizenz verlängern …':
+        'Renouveler la licence …',
+    'Lizenz kaufen / verlängern …':
+        'Acheter / renouveler la licence …',
+})
+
+TR['es'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Licencia caducada el {datum}',
+    'gültig bis {datum}':
+        'válida hasta el {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Cada licencia es válida durante 1 año. Después se puede renovar.',
+    'Lizenz verlängern:':
+        'Renovar licencia:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'La licencia ha caducado. Renuévela para imprimir y guardar.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Su licencia caduca en {n} días (el {datum}). Renuévela a tiempo para seguir imprimiendo.',
+    'Lizenz verlängern …':
+        'Renovar licencia …',
+    'Lizenz kaufen / verlängern …':
+        'Comprar / renovar licencia …',
+})
+
+TR['it'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Licenza scaduta il {datum}',
+    'gültig bis {datum}':
+        'valida fino al {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Ogni licenza è valida 1 anno. Dopo può essere rinnovata.',
+    'Lizenz verlängern:':
+        'Rinnova licenza:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'La licenza è scaduta. Rinnovala per stampare e salvare.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'La tua licenza scade tra {n} giorni (il {datum}). Rinnovala in tempo per continuare a stampare.',
+    'Lizenz verlängern …':
+        'Rinnova licenza …',
+    'Lizenz kaufen / verlängern …':
+        'Acquista / rinnova licenza …',
+})
+
+TR['pt'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Licença expirada em {datum}',
+    'gültig bis {datum}':
+        'válida até {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Cada licença é válida por 1 ano. Depois pode ser renovada.',
+    'Lizenz verlängern:':
+        'Renovar licença:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'A licença expirou. Renove-a para imprimir e guardar.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'A sua licença expira dentro de {n} dias (em {datum}). Renove-a a tempo para continuar a imprimir.',
+    'Lizenz verlängern …':
+        'Renovar licença …',
+    'Lizenz kaufen / verlängern …':
+        'Comprar / renovar licença …',
+})
+
+TR['nl'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Licentie verlopen op {datum}',
+    'gültig bis {datum}':
+        'geldig tot {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Een licentie is telkens 1 jaar geldig. Daarna kan hij worden verlengd.',
+    'Lizenz verlängern:':
+        'Licentie verlengen:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'De licentie is verlopen. Verleng de licentie om af te drukken en op te slaan.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Uw licentie verloopt over {n} dagen (op {datum}). Verleng hem op tijd om te kunnen blijven afdrukken.',
+    'Lizenz verlängern …':
+        'Licentie verlengen …',
+    'Lizenz kaufen / verlängern …':
+        'Licentie kopen / verlengen …',
+})
+
+TR['pl'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Licencja wygasła {datum}',
+    'gültig bis {datum}':
+        'ważna do {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Każda licencja jest ważna 1 rok. Potem można ją przedłużyć.',
+    'Lizenz verlängern:':
+        'Przedłuż licencję:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'Licencja wygasła. Aby drukować i zapisywać, przedłuż licencję.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Twoja licencja wygasa za {n} dni ({datum}). Przedłuż ją na czas, aby dalej drukować.',
+    'Lizenz verlängern …':
+        'Przedłuż licencję …',
+    'Lizenz kaufen / verlängern …':
+        'Kup / przedłuż licencję …',
+})
+
+TR['ru'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Срок лицензии истёк {datum}',
+    'gültig bis {datum}':
+        'действует до {datum}',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Каждая лицензия действует 1 год. После этого её можно продлить.',
+    'Lizenz verlängern:':
+        'Продлить лицензию:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'Срок лицензии истёк. Продлите её, чтобы печатать и сохранять.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Ваша лицензия истекает через {n} дн. ({datum}). Продлите её вовремя, чтобы продолжать печатать.',
+    'Lizenz verlängern …':
+        'Продлить лицензию …',
+    'Lizenz kaufen / verlängern …':
+        'Купить / продлить лицензию …',
+})
+
+TR['tr'].update({
+    'Lizenz abgelaufen am {datum}':
+        'Lisansın süresi {datum} tarihinde doldu',
+    'gültig bis {datum}':
+        '{datum} tarihine kadar geçerli',
+    'Eine Lizenz gilt jeweils 1 Jahr. Danach kann sie verlängert werden.':
+        'Her lisans 1 yıl geçerlidir. Ardından yenilenebilir.',
+    'Lizenz verlängern:':
+        'Lisansı yenile:',
+    'Die Lizenz ist abgelaufen. Zum Drucken und Speichern bitte die Lizenz verlängern.':
+        'Lisansın süresi doldu. Yazdırmak ve kaydetmek için lütfen lisansı yenileyin.',
+    'Ihre Lizenz läuft in {n} Tagen ab (am {datum}). Bitte verlängern Sie sie rechtzeitig, damit Sie weiter drucken können.':
+        'Lisansınızın süresi {n} gün sonra ({datum}) doluyor. Yazdırmaya devam etmek için lütfen zamanında yenileyin.',
+    'Lizenz verlängern …':
+        'Lisansı yenile …',
+    'Lizenz kaufen / verlängern …':
+        'Lisans satın al / yenile …',
+})
+
+
 LEGAL = {
     'de': {
         'eula_title': 'Lizenzvertrag (Endbenutzer)',
@@ -3844,7 +4016,7 @@ LEGAL = {
             ('2. Testversion',
              'Sie dürfen die Software {tage} Tage kostenlos und ohne Funktionseinschränkung testen. Danach sind Drucken und Speichern nur mit einem gültigen Lizenzschlüssel möglich.'),
             ('3. Nutzungsrecht',
-             'Mit dem Kauf einer Lizenz erhalten Sie ein einfaches, nicht übertragbares und zeitlich unbegrenztes Recht, die Software auf einem PC zu nutzen. Für jeden weiteren PC ist eine eigene Lizenz erforderlich.'),
+             'Mit dem Kauf einer Lizenz erhalten Sie ein einfaches, nicht übertragbares Recht, die Software auf einem PC zu nutzen. Die Lizenz gilt 1 Jahr bis zu dem in der Software angezeigten Datum und kann danach kostenpflichtig verlängert werden; ohne Verlängerung sind Drucken und Speichern nicht mehr möglich. Für jeden weiteren PC ist eine eigene Lizenz erforderlich.'),
             ('4. Einschränkungen',
              'Es ist nicht erlaubt, den Lizenzschlüssel weiterzugeben oder zu veröffentlichen, die Software zu vermieten, die Lizenzprüfung zu umgehen oder die Software zu dekompilieren, soweit dies nicht gesetzlich ausdrücklich erlaubt ist.'),
             ('5. Urheberrecht',
@@ -3888,7 +4060,7 @@ LEGAL = {
             ('2. Trial version',
              'You may test the software free of charge and without restrictions for {tage} days. After that, printing and saving require a valid license key.'),
             ('3. License grant',
-             'By purchasing a license you receive a simple, non-transferable, perpetual right to use the software on one PC. Each additional PC requires its own license.'),
+             'By purchasing a license you receive a simple, non-transferable right to use the software on one PC. The license is valid for 1 year until the date shown in the software and can then be renewed for a fee; without renewal, printing and saving are no longer possible. Each additional PC requires its own license.'),
             ('4. Restrictions',
              'You may not share or publish the license key, rent out the software, circumvent the license check, or decompile the software except where expressly permitted by law.'),
             ('5. Copyright',
@@ -3952,7 +4124,7 @@ LEGAL = {
             ('2. Principe',
              "{app} fonctionne uniquement sur votre PC. Le Concédant ne reçoit aucune donnée : pas de télémétrie, pas de statistiques d'utilisation, pas de publicité."),
             ('3. Données sur votre PC',
-             "Sont stockés uniquement localement dans le dossier %APPDATA%\\AnhangDrucker : vos identifiants (le mot de passe chiffré par Windows), l'expéditeur, l'objet et les pièces jointes des e-mails trouvés en cache, vos paramètres et votre clé de licence."),
+             "L'achat d'une licence vous confère un droit simple et non transférable d'utiliser le logiciel sur un PC. La licence est valable 1 an jusqu'à la date affichée dans le logiciel et peut ensuite être renouvelée contre paiement ; sans renouvellement, l'impression et l'enregistrement ne sont plus possibles. Chaque PC supplémentaire nécessite sa propre licence."),
             ('4. Connexions',
              "Le programme se connecte uniquement de façon chiffrée (SSL/TLS) directement à votre fournisseur e-mail ou, si vous le choisissez, à l'API Gmail de Google. Leurs politiques de confidentialité s'y appliquent. L'impression se fait sur votre propre imprimante."),
             ('5. Vérification de licence',
@@ -3976,7 +4148,7 @@ LEGAL = {
             ('2. Versión de prueba',
              'Puede probar el software gratis y sin limitaciones durante {tage} días. Después, imprimir y guardar requieren una clave de licencia válida.'),
             ('3. Derecho de uso',
-             'Con la compra de una licencia obtiene un derecho simple, intransferible e indefinido de usar el software en un PC. Cada PC adicional requiere su propia licencia.'),
+             'Con la compra de una licencia obtiene un derecho simple e intransferible de usar el software en un PC. La licencia es válida durante 1 año hasta la fecha que muestra el software y después puede renovarse previo pago; sin renovación ya no es posible imprimir ni guardar. Cada PC adicional requiere su propia licencia.'),
             ('4. Restricciones',
              'No está permitido compartir o publicar la clave de licencia, alquilar el software, eludir la comprobación de licencia ni descompilar el software, salvo que la ley lo permita expresamente.'),
             ('5. Derechos de autor',
@@ -4040,7 +4212,7 @@ LEGAL = {
             ('2. Principio',
              "{app} funziona esclusivamente sul tuo PC. Il Licenziante non riceve alcun dato: nessuna telemetria, nessuna statistica d'uso, nessuna pubblicità."),
             ('3. Dati sul tuo PC',
-             'Vengono salvati solo in locale nella cartella %APPDATA%\\AnhangDrucker: i dati di accesso (la password cifrata con Windows), mittente, oggetto e allegati delle e-mail trovate come cache, le impostazioni e la chiave di licenza.'),
+             "Con l'acquisto di una licenza ottieni un diritto semplice e non trasferibile di usare il software su un PC. La licenza è valida 1 anno fino alla data indicata nel software e può poi essere rinnovata a pagamento; senza rinnovo non è più possibile stampare e salvare. Ogni PC aggiuntivo richiede una propria licenza."),
             ('4. Connessioni',
              "Il programma si collega solo in modo cifrato (SSL/TLS) direttamente al tuo provider e-mail o, se scelto, all'API Gmail di Google. Lì valgono le rispettive informative. La stampa avviene sulla tua stampante."),
             ('5. Controllo licenza',
@@ -4064,7 +4236,7 @@ LEGAL = {
             ('2. Versão de teste',
              'Pode testar o software gratuitamente e sem limitações durante {tage} dias. Depois disso, imprimir e guardar exigem uma chave de licença válida.'),
             ('3. Direito de utilização',
-             'Com a compra de uma licença obtém um direito simples, intransmissível e sem limite de tempo de utilizar o software num PC. Cada PC adicional precisa da sua própria licença.'),
+             'Com a compra de uma licença obtém um direito simples e intransmissível de utilizar o software num PC. A licença é válida por 1 ano até à data indicada no software e pode depois ser renovada mediante pagamento; sem renovação deixa de ser possível imprimir e guardar. Cada PC adicional precisa da sua própria licença.'),
             ('4. Restrições',
              'Não é permitido partilhar ou publicar a chave de licença, alugar o software, contornar a verificação da licença ou descompilar o software, salvo quando expressamente permitido por lei.'),
             ('5. Direitos de autor',
@@ -4108,7 +4280,7 @@ LEGAL = {
             ('2. Proefversie',
              'U mag de software {tage} dagen gratis en zonder beperkingen testen. Daarna zijn afdrukken en opslaan alleen mogelijk met een geldige licentiesleutel.'),
             ('3. Gebruiksrecht',
-             'Met de aankoop van een licentie krijgt u een eenvoudig, niet-overdraagbaar en onbeperkt recht om de software op één pc te gebruiken. Voor elke extra pc is een eigen licentie nodig.'),
+             'Met de aankoop van een licentie krijgt u een eenvoudig, niet-overdraagbaar recht om de software op één pc te gebruiken. De licentie is 1 jaar geldig tot de in de software getoonde datum en kan daarna tegen betaling worden verlengd; zonder verlenging zijn afdrukken en opslaan niet meer mogelijk. Voor elke extra pc is een eigen licentie nodig.'),
             ('4. Beperkingen',
              'Het is niet toegestaan de licentiesleutel door te geven of te publiceren, de software te verhuren, de licentiecontrole te omzeilen of de software te decompileren, tenzij de wet dit uitdrukkelijk toestaat.'),
             ('5. Auteursrecht',
@@ -4152,7 +4324,7 @@ LEGAL = {
             ('2. Wersja próbna',
              'Możesz testować oprogramowanie bezpłatnie i bez ograniczeń przez {tage} dni. Następnie drukowanie i zapisywanie wymagają ważnego klucza licencyjnego.'),
             ('3. Prawo do korzystania',
-             'Zakup licencji daje Ci zwykłe, niezbywalne i nieograniczone w czasie prawo do używania oprogramowania na jednym komputerze. Każdy kolejny komputer wymaga osobnej licencji.'),
+             'Zakup licencji daje Ci zwykłe, niezbywalne prawo do używania oprogramowania na jednym komputerze. Licencja jest ważna 1 rok do daty wyświetlanej w programie i może zostać później odpłatnie przedłużona; bez przedłużenia drukowanie i zapisywanie nie są już możliwe. Każdy kolejny komputer wymaga osobnej licencji.'),
             ('4. Ograniczenia',
              'Zabronione jest udostępnianie lub publikowanie klucza licencyjnego, wynajmowanie oprogramowania, obchodzenie sprawdzania licencji oraz dekompilacja, chyba że prawo wyraźnie na to zezwala.'),
             ('5. Prawa autorskie',
@@ -4196,7 +4368,7 @@ LEGAL = {
             ('2. Пробная версия',
              'Вы можете бесплатно и без ограничений пользоваться программой {tage} дн. После этого для печати и сохранения нужен действительный лицензионный ключ.'),
             ('3. Право использования',
-             'Покупая лицензию, вы получаете простое, непередаваемое и бессрочное право использовать программу на одном ПК. Для каждого дополнительного ПК нужна отдельная лицензия.'),
+             'Покупая лицензию, вы получаете простое непередаваемое право использовать программу на одном ПК. Лицензия действует 1 год до даты, указанной в программе, и затем может быть продлена за плату; без продления печать и сохранение становятся недоступны. Для каждого дополнительного ПК нужна отдельная лицензия.'),
             ('4. Ограничения',
              'Запрещается передавать или публиковать лицензионный ключ, сдавать программу в аренду, обходить проверку лицензии или декомпилировать программу, если это прямо не разрешено законом.'),
             ('5. Авторское право',
@@ -4240,7 +4412,7 @@ LEGAL = {
             ('2. Deneme sürümü',
              'Yazılımı {tage} gün boyunca ücretsiz ve kısıtlamasız deneyebilirsiniz. Ardından yazdırma ve kaydetme için geçerli bir lisans anahtarı gerekir.'),
             ('3. Kullanım hakkı',
-             'Lisans satın alarak yazılımı bir bilgisayarda kullanmak için basit, devredilemez ve süresiz bir hak edinirsiniz. Her ek bilgisayar için ayrı lisans gerekir.'),
+             'Lisans satın alarak yazılımı bir bilgisayarda kullanmak için basit ve devredilemez bir hak edinirsiniz. Lisans, yazılımda gösterilen tarihe kadar 1 yıl geçerlidir ve ardından ücret karşılığında yenilenebilir; yenilenmezse yazdırma ve kaydetme artık mümkün değildir. Her ek bilgisayar için ayrı lisans gerekir.'),
             ('4. Kısıtlamalar',
              'Lisans anahtarını paylaşmak veya yayımlamak, yazılımı kiralamak, lisans kontrolünü atlatmak veya yazılımı yasaların açıkça izin verdiği durumlar dışında kaynak koda dönüştürmek yasaktır.'),
             ('5. Telif hakkı',
