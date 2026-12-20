@@ -5088,3 +5088,35 @@ MANUAL.update({
         ]),
     ],
 })
+
+# Ab 3.5: weitere Dateiformate, Listen-/Druckoptionen in den Einstellungen
+_FMT = {
+    'de': 'Das Programm sucht E-Mails mit Anhängen im Format PDF, JPEG, PNG, TIFF (auch mehrseitige Scans), GIF, BMP und WebP und zeigt sie in der Liste. Welche Formate erscheinen, stellen Sie oben in der Suchleiste ein.',
+    'en': 'The program searches for emails with PDF, JPEG, PNG, TIFF (including multi-page scans), GIF, BMP and WebP attachments and shows them in the list. Choose which formats appear in the search bar at the top.',
+    'fr': 'Le programme cherche les e-mails avec des pièces jointes PDF, JPEG, PNG, TIFF (y compris les scans multipages), GIF, BMP et WebP et les affiche dans la liste. Les formats affichés se choisissent dans la barre de recherche.',
+    'es': 'El programa busca correos con adjuntos PDF, JPEG, PNG, TIFF (también escaneos de varias páginas), GIF, BMP y WebP y los muestra en la lista. Los formatos que aparecen se eligen en la barra de búsqueda.',
+    'it': 'Il programma cerca le e-mail con allegati PDF, JPEG, PNG, TIFF (anche scansioni di più pagine), GIF, BMP e WebP e le mostra nella lista. I formati visibili si scelgono nella barra di ricerca.',
+    'pt': 'O programa procura e-mails com anexos PDF, JPEG, PNG, TIFF (incluindo digitalizações de várias páginas), GIF, BMP e WebP e mostra-os na lista. Os formatos visíveis escolhem-se na barra de pesquisa.',
+    'nl': "Het programma zoekt e-mails met PDF-, JPEG-, PNG-, TIFF- (ook scans met meerdere pagina's), GIF-, BMP- en WebP-bijlagen en toont ze in de lijst. Welke formaten verschijnen, kiest u in de zoekbalk.",
+    'pl': 'Program wyszukuje wiadomości z załącznikami PDF, JPEG, PNG, TIFF (także wielostronicowe skany), GIF, BMP i WebP i pokazuje je na liście. Widoczne formaty wybiera się na pasku wyszukiwania.',
+    'ru': 'Программа ищет письма с вложениями PDF, JPEG, PNG, TIFF (в том числе многостраничные сканы), GIF, BMP и WebP и показывает их в списке. Отображаемые форматы выбираются в строке поиска.',
+    'tr': 'Program PDF, JPEG, PNG, TIFF (çok sayfalı taramalar dahil), GIF, BMP ve WebP eki olan e-postaları arar ve listede gösterir. Görünecek biçimler arama çubuğunda seçilir.',
+}
+_OPT = {
+    'de': 'Unter Einstellungen → „Liste und Drucken“: Gedruckte ausblenden, Logos und Symbole ausblenden, Bilder aus dem E-Mail-Text ausblenden, verlinkte Bilder laden und „Kopffeld mitdrucken“.',
+    'en': 'Settings → “List and printing”: hide printed entries, hide logos and icons, hide images from the email text, load linked images and “Print email header”.',
+    'fr': 'Paramètres → « Liste et impression » : masquer les entrées imprimées, masquer logos et icônes, masquer les images du texte, charger les images liées et « Imprimer l’en-tête ».',
+    'es': 'Ajustes → «Lista e impresión»: ocultar impresos, ocultar logotipos e iconos, ocultar imágenes del texto, cargar imágenes enlazadas e «Imprimir encabezado».',
+    'it': 'Impostazioni → «Elenco e stampa»: nascondere gli stampati, nascondere loghi e icone, nascondere le immagini del testo, caricare le immagini collegate e «Stampa intestazione».',
+    'pt': 'Definições → «Lista e impressão»: ocultar impressos, ocultar logótipos e ícones, ocultar imagens do texto, carregar imagens ligadas e «Imprimir cabeçalho».',
+    'nl': 'Instellingen → „Lijst en afdrukken”: afgedrukte verbergen, logo’s en pictogrammen verbergen, afbeeldingen uit de tekst verbergen, gekoppelde afbeeldingen laden en „Kopregels mee afdrukken”.',
+    'pl': 'Ustawienia → „Lista i drukowanie”: ukrywanie wydrukowanych, ukrywanie logo i ikon, ukrywanie obrazów z treści, wczytywanie obrazów z linków oraz „Drukuj nagłówek”.',
+    'ru': 'Настройки → «Список и печать»: скрывать напечатанное, скрывать логотипы и значки, скрывать изображения из текста, загружать изображения по ссылкам и «Печатать заголовок».',
+    'tr': 'Ayarlar → „Liste ve yazdırma”: yazdırılanları gizle, logoları ve simgeleri gizle, metindeki resimleri gizle, bağlantılı resimleri yükle ve „Başlığı da yazdır”.',
+}
+for _l, _txt in _FMT.items():
+    try:
+        MANUAL[_l][1][1][0] = _txt
+        MANUAL[_l][4][1].append(_OPT[_l])
+    except Exception:
+        pass

@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.4"
+APP_VERSION = "3.5"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
@@ -2549,6 +2549,38 @@ def _read_image(path, grayscale):
     return img
 
 
+def _pil_to_qimage(im, grayscale):
+    from PIL import Image as _PILImage
+    if grayscale:
+        im = im.convert('L')
+        data = im.tobytes('raw', 'L')
+        return QImage(data, im.width, im.height, im.width, QImage.Format_Grayscale8).copy()
+    if im.mode in ('RGBA', 'LA', 'P'):
+        bg = _PILImage.new('RGB', im.size, (255, 255, 255))
+        rgba = im.convert('RGBA')
+        bg.paste(rgba, mask=rgba.split()[-1])
+        im = bg
+    else:
+        im = im.convert('RGB')
+    data = im.tobytes('raw', 'RGB')
+    return QImage(data, im.width, im.height, im.width * 3, QImage.Format_RGB888).copy()
+
+
+def _read_images(path, ftype, grayscale):
+    """Bilder einer Datei als Liste von Seiten (mehrseitige TIFF-Scans: alle Seiten)."""
+    if ftype in ('JPEG', 'PNG'):
+        return [_read_image(path, grayscale)]
+    try:
+        from PIL import Image as _PILImage, ImageOps as _ImageOps, ImageSequence as _ImageSequence
+        with _PILImage.open(path) as im:
+            frames = [_ImageOps.exif_transpose(f.copy()) for f in _ImageSequence.Iterator(im)]
+            if ftype != 'TIFF':
+                frames = frames[:1]          # GIF/WebP: nur das erste Bild
+            return [_pil_to_qimage(f, grayscale) for f in frames]
+    except Exception:
+        return [_read_image(path, grayscale)]
+
+
 def print_files(printer, files, auto_rotate=True, grayscale=False):
     """files: Liste von (pfad, typ). Druckt alle in einem Druckauftrag.
     Gibt die Anzahl der gedruckten Seiten zurück."""
@@ -2603,12 +2635,12 @@ def print_files(printer, files, auto_rotate=True, grayscale=False):
                 finally:
                     pdf.close()
             else:
-                img = _read_image(path, grayscale)
-                rotate = _needs_rotation(printer, img.width(), img.height(), auto_rotate)
-                next_page()
-                draw(img, rotate)
-                del img
-                printed += 1
+                for img in _read_images(path, ftype, grayscale):
+                    rotate = _needs_rotation(printer, img.width(), img.height(), auto_rotate)
+                    next_page()
+                    draw(img, rotate)
+                    del img
+                    printed += 1
     except BaseException:
         if started:
             try:
@@ -2649,6 +2681,14 @@ def _cache_ok(path, ftype):
         return _pdf_ok(path)
     if ftype in ('JPEG', 'PNG'):
         return _image_ok(path)
+    if ftype in ('TIFF', 'GIF', 'BMP', 'WEBP'):
+        try:
+            from PIL import Image as _PILImage
+            with _PILImage.open(path) as im:
+                im.verify()
+            return True
+        except Exception:
+            return False
     return True
 
 
@@ -5157,15 +5197,18 @@ _PIC_MIN_BYTES = 4000
 
 
 def _img_dims(data):
+    """Pixelgröße eines Bildes (liest nur den Dateikopf)."""
     try:
-        ba = QByteArray(data)
-        buf = _QBuffer(ba)
-        buf.open(_QIODevice.ReadOnly)
-        r = QImageReader(buf)
-        sz = r.size()
-        buf.close()
-        if sz.isValid():
-            return sz.width(), sz.height()
+        import io as _io
+        from PIL import Image as _PILImage
+        with _PILImage.open(_io.BytesIO(data)) as im:
+            return im.size[0], im.size[1]
+    except Exception:
+        pass
+    try:
+        img = QImage.fromData(data)
+        if not img.isNull():
+            return img.width(), img.height()
     except Exception:
         pass
     return None, None
@@ -5414,7 +5457,7 @@ MainWindow.on_refresh = _on_refresh_33
 #  * nicht bei Newslettern (Kopfzeile List-Unsubscribe) und nicht bei mehr als
 #    5 verlinkten Bildern
 #  * Zählpixel und Logos fallen über die Bildgröße heraus
-#  * abschaltbar: Menü Einstellungen → „Verlinkte Bilder aus dem E-Mail-Text laden“
+#  * abschaltbar in den Einstellungen: „Verlinkte Bilder aus dem E-Mail-Text laden“
 # ---------------------------------------------------------------------------
 
 _REMOTE_MAX_IMAGES = 5
@@ -5634,31 +5677,296 @@ def _init_34(self, *args, **kwargs):
     _REMOTE_ENABLED[0] = bool(self.settings.get('remote_images', True)) if hasattr(self, 'settings') else True
     _init_34_orig(self, *args, **kwargs)
     _REMOTE_ENABLED[0] = bool(self.settings.get('remote_images', True))
-    try:
-        for act in self.menuBar().actions():
-            m = act.menu()
-            if m is None:
-                continue
-            if any(a.text() == _('Einstellungen …') for a in m.actions()):
-                a = QAction(_('Verlinkte Bilder aus dem E-Mail-Text laden'), self)
-                a.setCheckable(True)
-                a.setChecked(_REMOTE_ENABLED[0])
-                a.setToolTip(_('Bilder, die in der E-Mail nur als Link stehen (z. B. aus dem Browser kopiert), werden heruntergeladen und als Anhang übernommen. Dabei erfährt der Server des Bildes, dass die E-Mail abgerufen wurde.'))
-                m.setToolTipsVisible(True)
 
-                def _toggle(v):
-                    _REMOTE_ENABLED[0] = bool(v)
-                    self.settings['remote_images'] = bool(v)
-                    self.save_settings()
-                a.toggled.connect(_toggle)
-                m.addSeparator()
-                m.addAction(a)
-                break
+
+MainWindow.__init__ = _init_34
+
+
+# ===========================================================================
+# Erweiterung 3.5 Weitere Formate, Optionen in den Einstellungen
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 3.5
+#  * weitere gängige Formate: TIFF (auch mehrseitige Scans), GIF, BMP, WebP
+#  * Listen- und Druckoptionen in den Einstellungen statt in der Suchleiste
+#  * „Eingebettete Bilder/Logos ausblenden“ aufgeteilt in
+#    „Logos und Symbole ausblenden“ und „Bilder aus dem E-Mail-Text ausblenden“
+#  * Zähltext über der Liste entfernt
+# ---------------------------------------------------------------------------
+
+_NEW_TYPES = {
+    '.tif': 'TIFF', '.tiff': 'TIFF', '.gif': 'GIF', '.bmp': 'BMP', '.webp': 'WEBP',
+}
+_NEW_MIMES = {
+    'image/tiff': 'TIFF', 'image/tif': 'TIFF', 'image/gif': 'GIF', 'image/bmp': 'BMP',
+    'image/x-ms-bmp': 'BMP', 'image/x-bmp': 'BMP', 'image/webp': 'WEBP',
+}
+ALLOWED_EXT.update(_NEW_TYPES)
+ALLOWED_MIME.update(_NEW_MIMES)
+INTERESTING_BS = tuple(INTERESTING_BS) + (
+    '"image" "tiff"', '"image" "gif"', '"image" "bmp"', '"image" "x-ms-bmp"', '"image" "webp"',
+    '.tif"', '.tiff"', '.gif"', '.bmp"', '.webp"')
+_ALL_TYPES = ('PDF', 'JPEG', 'PNG', 'TIFF', 'GIF', 'BMP', 'WEBP')
+_IMAGE_TYPES = ('JPEG', 'PNG', 'TIFF', 'GIF', 'BMP', 'WEBP')
+
+_V35_TR = {
+    'Liste und Drucken': {'en': 'List and printing', 'fr': 'Liste et impression', 'es': 'Lista e impresión',
+                          'it': 'Elenco e stampa', 'pt': 'Lista e impressão', 'nl': 'Lijst en afdrukken',
+                          'pl': 'Lista i drukowanie', 'ru': 'Список и печать', 'tr': 'Liste ve yazdırma'},
+    'Logos und Symbole ausblenden': {'en': 'Hide logos and icons', 'fr': 'Masquer logos et icônes',
+                                     'es': 'Ocultar logotipos e iconos', 'it': 'Nascondi loghi e icone',
+                                     'pt': 'Ocultar logótipos e ícones', 'nl': "Logo's en pictogrammen verbergen",
+                                     'pl': 'Ukryj logo i ikony', 'ru': 'Скрывать логотипы и значки',
+                                     'tr': 'Logoları ve simgeleri gizle'},
+    'Kleine eingebettete Bilder wie Firmenlogos, Signaturen und Symbole nicht in der Liste zeigen.': {
+        'en': 'Do not list small embedded images such as company logos, signatures and icons.'},
+    'Bilder aus dem E-Mail-Text ausblenden': {'en': 'Hide images from the email text',
+                                              'fr': 'Masquer les images du texte', 'es': 'Ocultar imágenes del texto',
+                                              'it': 'Nascondi le immagini del testo', 'pt': 'Ocultar imagens do texto',
+                                              'nl': 'Afbeeldingen uit de tekst verbergen',
+                                              'pl': 'Ukryj obrazy z treści', 'ru': 'Скрывать изображения из текста',
+                                              'tr': 'Metindeki resimleri gizle'},
+    'Fotos und Bilder, die im Text einer E-Mail stehen (nicht als Anhang), nicht als Anhang in der Liste zeigen.': {
+        'en': 'Do not list photos and images placed in the text of an email (not attached).'},
+    'TIFF': {}, 'GIF': {}, 'BMP': {}, 'WEBP': {},
+}
+try:
+    for _de, _tr in _V35_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+# ---- Seiten und Pixelgröße auch für die neuen Bildformate ----------------------
+
+def _pil_info(data):
+    try:
+        from PIL import Image as _PILImage
+        with _PILImage.open(io.BytesIO(data)) as im:
+            n = getattr(im, 'n_frames', 1) if (im.format or '').upper() == 'TIFF' else 1
+            return im.size[0], im.size[1], n
+    except Exception:
+        return None, None, None
+
+
+import io  # noqa: E402
+
+_mime_to_payload_35 = mime_to_payload
+
+
+def mime_to_payload(part, part_id='0'):
+    node = _mime_to_payload_35(part, part_id)
+    try:
+        mime = (node.get('mimeType') or '').lower()
+        fname = (node.get('filename') or '').lower()
+        if not node.get('parts') and (node.get('body') or {}).get('attachmentId') and \
+                (mime in ('image/tiff', 'image/tif') or fname.endswith(('.tif', '.tiff'))):
+            w, h, n = _pil_info(part.get_payload(decode=True) or b'')
+            if n:
+                node['pages'] = n
+                node['w'], node['h'] = w, h
+    except Exception:
+        pass
+    return node
+
+
+_extract_attachments_35 = extract_attachments
+
+
+def extract_attachments(msg):
+    atts = _extract_attachments_35(msg)
+    try:
+        nodes = {p.get('partId'): p for p in walk_parts(msg.get('payload') or {})}
+        for a in atts:
+            n = nodes.get(a.get('att_id'))
+            if n is not None and a.get('type') == 'TIFF' and n.get('pages'):
+                a['pages'] = n['pages']
+    except Exception:
+        pass
+    return atts
+
+
+_pages_of_34 = _pages_of
+
+
+def _pages_of(win, a):
+    if a.get('type') == 'TIFF':
+        if a.get('pages'):
+            return int(a['pages'])
+        try:
+            p = win.local_path(a)
+            if os.path.exists(p):
+                from PIL import Image as _PILImage
+                with _PILImage.open(p) as im:
+                    return getattr(im, 'n_frames', 1)
+        except Exception:
+            pass
+        return None
+    if a.get('type') in _IMAGE_TYPES:
+        return 1
+    return _pages_of_34(win, a)
+
+
+# ---- Liste: Bilder aus dem Text getrennt von Logos ausblenden -------------------
+
+_load_cached_items_34 = MainWindow.load_cached_items
+
+
+def _load_cached_items_35(self):
+    if not self.settings.get('hide_text_images', False):
+        return _load_cached_items_34(self)
+    # wie oben, aber ohne Bilder aus dem Text
+    days = self.sp_days.value()
+    cutoff = time.time() - days * 86400
+    items = []
+    for mid, atts in self.state['messages'].items():
+        real = [a for a in atts if not a.get('inline') or a['type'] == 'PDF']
+        logos = [a for a in atts if a.get('inline') and a['type'] != 'PDF' and not _is_picture(a)]
+        cand = real + logos if real else []
+        for a in cand:
+            if a['ts'] >= cutoff and a['key'] not in self.state['hidden']:
+                items.append(a)
+    items.sort(key=lambda a: a['ts'], reverse=True)
+    self.all_items = items
+    self.refresh_table()
+
+
+MainWindow.load_cached_items = _load_cached_items_35
+
+
+# Zähltext über der Liste weglassen
+def _update_count_label(win):
+    try:
+        win.lbl_count.hide()
+    except Exception:
+        pass
+
+
+# ---- Einstellungen: Listen- und Druckoptionen ----------------------------------
+
+_settings_init_orig = SettingsDialog.__init__
+
+
+def _settings_init(self, parent, settings):
+    _settings_init_orig(self, parent, settings)
+    self._ppm_main = parent if isinstance(parent, MainWindow) else None
+    try:
+        lay = self.layout()
+        g = QGroupBox(_('Liste und Drucken'))
+        v = QVBoxLayout(g)
+        self.cb_s_printed = QCheckBox(_('Gedruckte ausblenden'))
+        self.cb_s_printed.setChecked(bool(settings.get('hide_printed', False)))
+        self.cb_s_logos = QCheckBox(_('Logos und Symbole ausblenden'))
+        self.cb_s_logos.setToolTip(_('Kleine eingebettete Bilder wie Firmenlogos, Signaturen und Symbole nicht in der Liste zeigen.'))
+        self.cb_s_logos.setChecked(bool(settings.get('hide_inline', True)))
+        self.cb_s_textimgs = QCheckBox(_('Bilder aus dem E-Mail-Text ausblenden'))
+        self.cb_s_textimgs.setToolTip(_('Fotos und Bilder, die im Text einer E-Mail stehen (nicht als Anhang), nicht als Anhang in der Liste zeigen.'))
+        self.cb_s_textimgs.setChecked(bool(settings.get('hide_text_images', False)))
+        self.cb_s_remote = QCheckBox(_('Verlinkte Bilder aus dem E-Mail-Text laden'))
+        self.cb_s_remote.setToolTip(_('Bilder, die in der E-Mail nur als Link stehen (z. B. aus dem Browser kopiert), werden heruntergeladen und als Anhang übernommen. Dabei erfährt der Server des Bildes, dass die E-Mail abgerufen wurde.'))
+        self.cb_s_remote.setChecked(bool(settings.get('remote_images', True)))
+        self.cb_s_header = QCheckBox(_('Kopffeld mitdrucken'))
+        self.cb_s_header.setToolTip(_('Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail '
+                                      'mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken '
+                                      '(z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.'))
+        self.cb_s_header.setChecked(bool(settings.get('print_header', False)))
+        self.cb_s_textimgs.toggled.connect(lambda on: (self.cb_s_remote.setEnabled(not on),
+                                                       self.cb_s_header.setEnabled(not on)))
+        self.cb_s_remote.setEnabled(not self.cb_s_textimgs.isChecked())
+        self.cb_s_header.setEnabled(not self.cb_s_textimgs.isChecked())
+        for w in (self.cb_s_printed, self.cb_s_logos, self.cb_s_textimgs, self.cb_s_remote, self.cb_s_header):
+            v.addWidget(w)
+        idx = max(0, lay.count() - 1)          # vor die Knöpfe Speichern/Abbrechen
+        lay.insertWidget(idx, g)
     except Exception:
         traceback.print_exc()
 
 
-MainWindow.__init__ = _init_34
+SettingsDialog.__init__ = _settings_init
+
+_settings_ok_orig = SettingsDialog.on_ok
+
+
+def _settings_ok(self):
+    s = self.settings
+    try:
+        s['hide_printed'] = self.cb_s_printed.isChecked()
+        s['hide_inline'] = self.cb_s_logos.isChecked()
+        s['hide_text_images'] = self.cb_s_textimgs.isChecked()
+        s['remote_images'] = self.cb_s_remote.isChecked()
+        s['print_header'] = self.cb_s_header.isChecked()
+        _REMOTE_ENABLED[0] = s['remote_images']
+        win = self._ppm_main
+        if win is not None:
+            for cb, val in ((win.cb_hide_printed, s['hide_printed']), (win.cb_hide_inline, s['hide_inline']),
+                            (win.cb_header, s['print_header'])):
+                cb.blockSignals(True)
+                cb.setChecked(val)
+                cb.blockSignals(False)
+    except Exception:
+        traceback.print_exc()
+    res = _settings_ok_orig(self)
+    try:
+        if self._ppm_main is not None:
+            self._ppm_main.load_cached_items()
+    except Exception:
+        traceback.print_exc()
+    return res
+
+
+SettingsDialog.on_ok = _settings_ok
+
+
+# ---- Hauptfenster: Suchleiste aufräumen, neue Dateitypen -------------------------
+
+_init_35_orig = MainWindow.__init__
+
+
+def _init_35(self, *args, **kwargs):
+    _init_35_orig(self, *args, **kwargs)
+    try:
+        bar = self.cb_types['PNG'].parentWidget().layout()
+        # Optionen wandern in die Einstellungen (die Kästchen bleiben unsichtbar als Speicher)
+        for w in (self.cb_hide_printed, self.cb_hide_inline, self.cb_header):
+            bar.removeWidget(w)
+            w.hide()
+        pos = bar.indexOf(self.cb_types['PNG']) + 1
+        for t in ('TIFF', 'GIF', 'BMP', 'WEBP'):
+            cb = QCheckBox(t)
+            cb.setChecked(bool(self.settings.get('type_' + t, True)))
+            cb.stateChanged.connect(self.refresh_table)
+            self.cb_types[t] = cb
+            bar.insertWidget(pos, cb)
+            pos += 1
+        self.lbl_count.hide()
+        self.refresh_table()
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_35
+
+
+_http_image_34 = _http_image
+
+
+def _http_image(url):
+    try:
+        return _http_image_34(url)
+    except RuntimeError as e:
+        if 'JPEG/PNG' not in str(e):
+            raise
+    # WebP/GIF/BMP/TIFF über Pillow in PNG umwandeln
+    req = _urlrequest.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PrintPilotMail'})
+    with _urlrequest.urlopen(req, timeout=12) as r:
+        data = r.read(_REMOTE_MAX_BYTES + 1)
+    from PIL import Image as _PILImage
+    with _PILImage.open(io.BytesIO(data)) as im:
+        im = im.convert('RGBA' if im.mode in ('RGBA', 'LA', 'P') else 'RGB')
+        out = io.BytesIO()
+        im.save(out, 'PNG')
+    return out.getvalue(), 'PNG'
 
 
 if __name__ == "__main__":
