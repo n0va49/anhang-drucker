@@ -13,7 +13,7 @@ Bei jedem Push auf `main` baut GitHub Actions:
 
 - `PrintPilotMail-win64.zip` – Ordner-Version (startet schnell, kein Entpacken bei jedem Start)
 - `PrintPilotMail.exe` – Einzeldatei
-- `LizenzGenerator.exe`
+
 
 und legt sie als Release `v<APP_VERSION>` ab (Version aus `anhang_drucker.py`). Für eine neue Version `APP_VERSION` erhöhen und pushen.
 
