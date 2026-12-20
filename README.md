@@ -1,10 +1,10 @@
 # PrintPilot Mail
 
-Sammelt PDF-, JPEG- und PNG-Anhänge aus bis zu drei E-Mail-Postfächern (IMAP mit App-Passwort, Microsoft-Anmeldung für Outlook.com/Hotmail/Microsoft 365 oder Gmail-API) in einer Liste und druckt sie per Klick.
+Sammelt PDF- und Bild-Anhänge (JPEG, PNG, TIFF, GIF, BMP, WebP) aus bis zu drei E-Mail-Postfächern (IMAP mit App-Passwort, Microsoft-Anmeldung für Outlook.com/Hotmail/Microsoft 365 oder Gmail-API) in einer Liste und druckt sie per Klick.
 
 - `anhang_drucker.py` – das Programm
-- `lizenz.py` – Prüfung der Lizenzschlüssel (enthält nur den öffentlichen Schlüssel)
-- `lizenz_generator.py` – erzeugt Lizenzschlüssel, braucht `privater_schluessel.pem` (niemals einchecken!)
+- `lizenz.py` – Prüfung der Lizenzschlüssel (Ed25519-Signatur; enthält nur den öffentlichen Prüfschlüssel)
+- `lizenz_generator.py` – erzeugt Lizenzschlüssel; braucht `lizenz_privat.pem` im selben Ordner. Diese Datei liegt nur beim Hersteller und wird niemals eingecheckt oder hochgeladen (`*.pem` steht in `.gitignore`).
 - `PrintPilotMail.spec` – Bauanleitung für PyInstaller (schlanke Ordner-Version und Einzeldatei)
 
 ## Bauen und Veröffentlichen
@@ -14,8 +14,9 @@ Bei jedem Push auf `main` baut GitHub Actions:
 - `PrintPilotMail-win64.zip` – Ordner-Version (startet schnell, kein Entpacken bei jedem Start)
 - `PrintPilotMail.exe` – Einzeldatei
 
-
 und legt sie als Release `v<APP_VERSION>` ab (Version aus `anhang_drucker.py`). Für eine neue Version `APP_VERSION` erhöhen und pushen.
+
+`LizenzGenerator.exe` wird nur als Build-Artefakt (7 Tage) erzeugt und nie veröffentlicht. Ohne `lizenz_privat.pem` kann er keine Schlüssel erzeugen.
 
 ## Updates
 
