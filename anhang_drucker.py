@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.1"
+APP_VERSION = "3.2"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
@@ -4249,8 +4249,9 @@ _PRIMARY_QSS = (
 def _restyle(win):
     dark = _is_dark_now()
     try:
-        dis = ('#8a9199', '#3a3d42', '#3a3d42') if dark else ('#9aa1a9', '#e8eaed', '#dadce0')
-        win.btn_print.setStyleSheet(_PRIMARY_QSS % dis)
+        # wie die übrigen Knöpfe, nur fett – Farben kommen aus dem aktuellen Design
+        win.btn_print.setPalette(QApplication.instance().palette())
+        win.btn_print.setStyleSheet('font-weight: bold; padding: 6px 14px;')
     except Exception:
         pass
     link = '#8ab4f8' if dark else '#0b57d0'
