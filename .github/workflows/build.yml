@@ -35,8 +35,6 @@ jobs:
         run: |
           $env:PPM_ONEDIR = "0"
           python -m PyInstaller --noconfirm --workpath build/onefile PrintPilotMail.spec
-      - name: LizenzGenerator.exe bauen
-        run: python -m PyInstaller --noconfirm --onefile --console --icon icon.ico --name LizenzGenerator --exclude-module tkinter --exclude-module PySide6 --exclude-module googleapiclient lizenz_generator.py
       - name: Selbsttest
         shell: pwsh
         run: |
@@ -61,10 +59,6 @@ jobs:
           path: |
             dist/PrintPilotMail-win64.zip
             dist/PrintPilotMail.exe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: LizenzGenerator
-          path: dist/LizenzGenerator.exe
       - name: Release anlegen (Version aus anhang_drucker.py)
         if: github.ref == 'refs/heads/main'
         shell: pwsh
@@ -75,7 +69,7 @@ jobs:
           $ver = $m.Matches[0].Groups[1].Value
           $tag = "v$ver"
           git log -1 --pretty=%B | Out-File -Encoding utf8 notes.txt
-          $files = @("dist/PrintPilotMail-win64.zip", "dist/PrintPilotMail.exe", "dist/LizenzGenerator.exe")
+          $files = @("dist/PrintPilotMail-win64.zip", "dist/PrintPilotMail.exe")
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @files --clobber
