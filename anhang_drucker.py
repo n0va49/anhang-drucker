@@ -6070,5 +6070,46 @@ def _save_settings_35b(self, *args, **kwargs):
 MainWindow.save_settings = _save_settings_35b
 
 
+# ---- 3.6: signierte Lizenzschlüssel (Ed25519) ---------------------------------
+_V36_TR = {
+    'Der Lizenzschlüssel ist unvollständig oder hat ein altes Format. Bitte den kompletten Schlüssel aus Ihrer E-Mail einfügen.': {
+        'en': 'The license key is incomplete or in an old format. Please paste the complete key from your email.',
+        'fr': 'La clé de licence est incomplète ou dans un ancien format. Veuillez coller la clé complète de votre e-mail.',
+        'es': 'La clave de licencia está incompleta o tiene un formato antiguo. Pegue la clave completa de su correo.',
+        'it': 'La chiave di licenza è incompleta o in un vecchio formato. Incolla la chiave completa dalla tua e-mail.',
+        'pt': 'A chave de licença está incompleta ou num formato antigo. Cole a chave completa do seu e-mail.',
+        'nl': 'De licentiesleutel is onvolledig of heeft een oud formaat. Plak de volledige sleutel uit uw e-mail.',
+        'pl': 'Klucz licencyjny jest niekompletny lub ma stary format. Wklej pełny klucz z wiadomości e-mail.',
+        'ru': 'Лицензионный ключ неполный или в старом формате. Вставьте полный ключ из письма.',
+        'tr': 'Lisans anahtarı eksik veya eski biçimde. Lütfen e-postanızdaki anahtarın tamamını yapıştırın.'},
+    'Lizenzschlüssel hier einfügen (Strg+V)': {
+        'en': 'Paste license key here (Ctrl+V)', 'fr': 'Collez la clé de licence ici (Ctrl+V)',
+        'es': 'Pegue aquí la clave de licencia (Ctrl+V)', 'it': 'Incolla qui la chiave di licenza (Ctrl+V)',
+        'pt': 'Cole aqui a chave de licença (Ctrl+V)', 'nl': 'Plak hier de licentiesleutel (Ctrl+V)',
+        'pl': 'Wklej tutaj klucz licencyjny (Ctrl+V)', 'ru': 'Вставьте сюда лицензионный ключ (Ctrl+V)',
+        'tr': 'Lisans anahtarını buraya yapıştırın (Ctrl+V)'},
+}
+try:
+    for _de, _tr in _V36_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+_lic_dlg_init_36 = LicenseDialog.__init__
+
+
+def _lic_dlg_init_36b(self, *args, **kwargs):
+    _lic_dlg_init_36(self, *args, **kwargs)
+    try:
+        self.ed.setPlaceholderText(_('Lizenzschlüssel hier einfügen (Strg+V)'))
+        self.setMinimumWidth(max(self.minimumWidth(), 620))
+    except Exception:
+        pass
+
+
+LicenseDialog.__init__ = _lic_dlg_init_36b
+
+
 if __name__ == "__main__":
     main()

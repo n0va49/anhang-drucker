@@ -35,6 +35,8 @@ jobs:
         run: |
           $env:PPM_ONEDIR = "0"
           python -m PyInstaller --noconfirm --workpath build/onefile PrintPilotMail.spec
+      - name: LizenzGenerator.exe bauen (nur als Build-Artefakt, nie im Release; ohne lizenz_privat.pem nutzlos)
+        run: python -m PyInstaller --noconfirm --onefile --console --icon icon.ico --name LizenzGenerator --exclude-module tkinter --exclude-module PySide6 --exclude-module googleapiclient lizenz_generator.py
       - name: Selbsttest
         shell: pwsh
         run: |
@@ -59,6 +61,11 @@ jobs:
           path: |
             dist/PrintPilotMail-win64.zip
             dist/PrintPilotMail.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LizenzGenerator
+          path: dist/LizenzGenerator.exe
+          retention-days: 7
       - name: Release anlegen (Version aus anhang_drucker.py)
         if: github.ref == 'refs/heads/main'
         shell: pwsh

@@ -2,7 +2,11 @@
 """
 Lizenz-Generator (nur für den Hersteller, NICHT an Kunden weitergeben).
 
-Erzeugt Lizenzschlüssel im Format XXXXX-XXXXX-XXXXX-XXXXX-XXXXX.
+Erzeugt signierte Lizenzschlüssel (112 Zeichen). Dazu braucht der Generator
+die Datei lizenz_privat.pem im selben Ordner. Ohne diese Datei kann niemand
+Schlüssel erzeugen – auch nicht mit diesem Programm. Die Datei niemals
+weitergeben oder hochladen und sicher (z. B. auf einem USB-Stick) sichern.
+
 Jeder Schlüssel bekommt eine fortlaufende Seriennummer; alle Schlüssel
 werden in lizenzen.csv neben dem Programm festgehalten.
 """
@@ -11,6 +15,8 @@ import datetime as dt
 import os
 import subprocess
 import sys
+
+from cryptography.hazmat.primitives import serialization
 
 import lizenz
 
@@ -22,6 +28,21 @@ def base_dir():
 
 
 CSV = os.path.join(base_dir(), "lizenzen.csv")
+KEY_FILE = os.path.join(base_dir(), "lizenz_privat.pem")
+_KEY = None
+
+
+def private_key():
+    global _KEY
+    if _KEY is None:
+        if not os.path.exists(KEY_FILE):
+            print(f"\nFEHLER: {KEY_FILE} nicht gefunden.\n"
+                  "Lege die Datei lizenz_privat.pem in denselben Ordner wie den Generator.\n")
+            input("Enter zum Beenden ...")
+            sys.exit(1)
+        with open(KEY_FILE, "rb") as f:
+            _KEY = serialization.load_pem_private_key(f.read(), password=None)
+    return _KEY
 HEADER = ["Nr", "Datum", "Gültig bis", "Name", "E-Mail", "Bestellnummer", "Lizenzschlüssel"]
 
 
@@ -53,7 +74,7 @@ def to_clipboard(text):
 
 
 def make(serial, until):
-    code = lizenz.erzeugen(serial, until)
+    code = lizenz.erzeugen(serial, until, private_key())
     assert lizenz.pruefen(code) == (serial, until)  # Gegenprobe
     return code
 
@@ -106,6 +127,13 @@ def batch():
 
 def main():
     print("=== Lizenz-Generator PrintPilot Mail ===\n")
+    private_key()  # früh prüfen, ob die Schlüsseldatei da ist und zum Programm passt
+    try:
+        lizenz.pruefen(lizenz.erzeugen(1, dt.date.today(), private_key()))
+    except lizenz.LizenzFehler:
+        print("FEHLER: lizenz_privat.pem passt nicht zu dieser Programmversion.\n")
+        input("Enter zum Beenden ...")
+        sys.exit(1)
     while True:
         print("1 = Schlüssel für einen Kunden")
         print("2 = Mehrere Schlüssel auf Vorrat (Textdatei)")
