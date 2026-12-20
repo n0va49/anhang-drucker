@@ -5103,20 +5103,38 @@ _FMT = {
     'tr': 'Program PDF, JPEG, PNG, TIFF (çok sayfalı taramalar dahil), GIF, BMP ve WebP eki olan e-postaları arar ve listede gösterir. Görünecek biçimler arama çubuğunda seçilir.',
 }
 _OPT = {
-    'de': 'Unter Einstellungen → „Liste und Drucken“: Gedruckte ausblenden, Logos und Symbole ausblenden, Bilder aus dem E-Mail-Text ausblenden, verlinkte Bilder laden und „Kopffeld mitdrucken“.',
-    'en': 'Settings → “List and printing”: hide printed entries, hide logos and icons, hide images from the email text, load linked images and “Print email header”.',
-    'fr': 'Paramètres → « Liste et impression » : masquer les entrées imprimées, masquer logos et icônes, masquer les images du texte, charger les images liées et « Imprimer l’en-tête ».',
-    'es': 'Ajustes → «Lista e impresión»: ocultar impresos, ocultar logotipos e iconos, ocultar imágenes del texto, cargar imágenes enlazadas e «Imprimir encabezado».',
-    'it': 'Impostazioni → «Elenco e stampa»: nascondere gli stampati, nascondere loghi e icone, nascondere le immagini del testo, caricare le immagini collegate e «Stampa intestazione».',
-    'pt': 'Definições → «Lista e impressão»: ocultar impressos, ocultar logótipos e ícones, ocultar imagens do texto, carregar imagens ligadas e «Imprimir cabeçalho».',
-    'nl': 'Instellingen → „Lijst en afdrukken”: afgedrukte verbergen, logo’s en pictogrammen verbergen, afbeeldingen uit de tekst verbergen, gekoppelde afbeeldingen laden en „Kopregels mee afdrukken”.',
-    'pl': 'Ustawienia → „Lista i drukowanie”: ukrywanie wydrukowanych, ukrywanie logo i ikon, ukrywanie obrazów z treści, wczytywanie obrazów z linków oraz „Drukuj nagłówek”.',
-    'ru': 'Настройки → «Список и печать»: скрывать напечатанное, скрывать логотипы и значки, скрывать изображения из текста, загружать изображения по ссылкам и «Печатать заголовок».',
-    'tr': 'Ayarlar → „Liste ve yazdırma”: yazdırılanları gizle, logoları ve simgeleri gizle, metindeki resimleri gizle, bağlantılı resimleri yükle ve „Başlığı da yazdır”.',
+    'de': 'Unter Einstellungen → „Liste und Drucken“: Gedruckte ausblenden, Logos und Symbole ausblenden, Bilder aus dem E-Mail-Text ausblenden und verlinkte Bilder laden.',
+    'en': 'Settings → “List and printing”: hide printed entries, hide logos and icons, hide images from the email text and load linked images.',
+    'fr': 'Paramètres → « Liste et impression » : masquer les entrées imprimées, masquer logos et icônes, masquer les images du texte et charger les images liées.',
+    'es': 'Ajustes → «Lista e impresión»: ocultar impresos, ocultar logotipos e iconos, ocultar imágenes del texto y cargar imágenes enlazadas.',
+    'it': 'Impostazioni → «Elenco e stampa»: nascondere gli stampati, nascondere loghi e icone, nascondere le immagini del testo e caricare le immagini collegate.',
+    'pt': 'Definições → «Lista e impressão»: ocultar impressos, ocultar logótipos e ícones, ocultar imagens do texto e carregar imagens ligadas.',
+    'nl': 'Instellingen → „Lijst en afdrukken”: afgedrukte verbergen, logo’s en pictogrammen verbergen, afbeeldingen uit de tekst verbergen en gekoppelde afbeeldingen laden.',
+    'pl': 'Ustawienia → „Lista i drukowanie”: ukrywanie wydrukowanych, ukrywanie logo i ikon, ukrywanie obrazów z treści oraz wczytywanie obrazów z linków.',
+    'ru': 'Настройки → «Список и печать»: скрывать напечатанное, скрывать логотипы и значки, скрывать изображения из текста и загружать изображения по ссылкам.',
+    'tr': 'Ayarlar → „Liste ve yazdırma”: yazdırılanları gizle, logoları ve simgeleri gizle, metindeki resimleri gizle ve bağlantılı resimleri yükle.',
 }
 for _l, _txt in _FMT.items():
     try:
         MANUAL[_l][1][1][0] = _txt
         MANUAL[_l][4][1].append(_OPT[_l])
+    except Exception:
+        pass
+
+_HDR = {
+    'de': '„Header mitdrucken“ (in der Druckleiste): Über jedem markierten Anhang werden Absender, Empfänger, Datum, Betreff und Dateiname der E-Mail mitgedruckt.',
+    'en': '“Print header” (in the print bar): sender, recipient, date, subject and file name of the email are printed above each checked attachment.',
+    'fr': '« Imprimer l’en-tête » (barre d’impression) : l’expéditeur, le destinataire, la date, l’objet et le nom du fichier sont imprimés au-dessus de chaque pièce jointe cochée.',
+    'es': '«Imprimir encabezado» (barra de impresión): sobre cada adjunto marcado se imprimen remitente, destinatario, fecha, asunto y nombre de archivo.',
+    'it': '«Stampa intestazione» (barra di stampa): sopra ogni allegato selezionato vengono stampati mittente, destinatario, data, oggetto e nome del file.',
+    'pt': '«Imprimir cabeçalho» (barra de impressão): por cima de cada anexo assinalado são impressos remetente, destinatário, data, assunto e nome do ficheiro.',
+    'nl': '„Header afdrukken” (in de afdrukbalk): boven elke aangevinkte bijlage worden afzender, ontvanger, datum, onderwerp en bestandsnaam afgedrukt.',
+    'pl': '„Drukuj nagłówek” (pasek drukowania): nad każdym zaznaczonym załącznikiem drukowane są nadawca, odbiorca, data, temat i nazwa pliku.',
+    'ru': '«Печатать заголовок» (панель печати): над каждым отмеченным вложением печатаются отправитель, получатель, дата, тема и имя файла.',
+    'tr': '„Başlığı yazdır” (yazdırma çubuğu): işaretli her ekin üstüne gönderen, alıcı, tarih, konu ve dosya adı yazdırılır.',
+}
+for _l, _txt in _HDR.items():
+    try:
+        MANUAL[_l][3][1][3] = _txt
     except Exception:
         pass

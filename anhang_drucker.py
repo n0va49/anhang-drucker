@@ -2487,9 +2487,11 @@ def _needs_rotation(printer, w, h, auto_rotate):
     return (src_landscape and not page_landscape) or (src_portrait and page_landscape)
 
 
-def _draw_image_fit(painter, printer, img):
-    """Bild zentriert, seitenfüllend, in Streifen zeichnen (robuster bei großen Bildern)."""
+def _draw_image_fit(painter, printer, img, top=0):
+    """Bild zentriert, seitenfüllend, in Streifen zeichnen (robuster bei großen Bildern).
+    top: oben freigehaltener Bereich in Gerätepixeln (z. B. für den Header)."""
     pw, ph = _page_px(printer)
+    ph = max(1, ph - top)
     iw, ih = img.width(), img.height()
     if iw <= 0 or ih <= 0:
         return
@@ -2497,7 +2499,7 @@ def _draw_image_fit(painter, printer, img):
     w = iw * scale
     h = ih * scale
     x = (pw - w) / 2.0
-    y = (ph - h) / 2.0
+    y = top + (ph - h) / 2.0
     row = 0
     while row < ih:
         rows = min(_BAND_ROWS, ih - row)
@@ -2581,7 +2583,31 @@ def _read_images(path, ftype, grayscale):
         return [_read_image(path, grayscale)]
 
 
-def print_files(printer, files, auto_rotate=True, grayscale=False):
+def _draw_header(painter, printer, lines):
+    """Header (Absender, Datum, Betreff …) oben auf die Seite; gibt die belegte Höhe zurück."""
+    from PySide6.QtGui import QFont as _QFont, QFontMetricsF as _QFM, QPen as _QPen
+    pw, _ph = _page_px(printer)
+    f = _QFont('Segoe UI', 9)
+    painter.save()
+    painter.setFont(f)
+    painter.setPen(Qt.black)
+    fm = _QFM(painter.font(), printer)
+    lh = fm.lineSpacing()
+    y = 0.0
+    for ln in lines:
+        txt = fm.elidedText(ln, Qt.ElideRight, pw)
+        painter.drawText(QRectF(0, y, pw, lh), int(Qt.AlignLeft | Qt.AlignVCenter), txt)
+        y += lh
+    y += lh * 0.35
+    pen = _QPen(Qt.gray)
+    pen.setWidthF(max(1.0, printer.resolution() / 150.0))
+    painter.setPen(pen)
+    painter.drawLine(0, int(y), int(pw), int(y))
+    painter.restore()
+    return int(y + lh * 0.6)
+
+
+def print_files(printer, files, auto_rotate=True, grayscale=False, header=None):
     """files: Liste von (pfad, typ). Druckt alle in einem Druckauftrag.
     Gibt die Anzahl der gedruckten Seiten zurück."""
     import pypdfium2 as pdfium
@@ -2607,10 +2633,16 @@ def print_files(printer, files, auto_rotate=True, grayscale=False):
             if not printer.newPage():
                 raise RuntimeError(_('Seite {n} konnte nicht an den Drucker übergeben werden.').format(n=printed + 1))
 
+    first = [True]
+
     def draw(img, rotate):
         if rotate:
             img = img.transformed(_QTransform().rotate(-90))
-        _draw_image_fit(painter, printer, img)
+        top = 0
+        if header and first[0]:
+            top = _draw_header(painter, printer, header)
+        first[0] = False
+        _draw_image_fit(painter, printer, img, top)
 
     try:
         for path, ftype in files:
@@ -2855,7 +2887,8 @@ def _on_print(self):
                     printer_name = printer.printerName()
                     printer.setDocName(a['filename'])
                     print_files(printer, [(p, t)],
-                                grayscale=printer.colorMode() == QPrinter.GrayScale)
+                                grayscale=printer.colorMode() == QPrinter.GrayScale,
+                                header=_header_lines(self, a))
                     del printer
                     self.state['printed'][a['key']] = datetime.now().strftime('%d.%m.%Y %H:%M')
                     ok += 1
@@ -5866,16 +5899,9 @@ def _settings_init(self, parent, settings):
         self.cb_s_remote = QCheckBox(_('Verlinkte Bilder aus dem E-Mail-Text laden'))
         self.cb_s_remote.setToolTip(_('Bilder, die in der E-Mail nur als Link stehen (z. B. aus dem Browser kopiert), werden heruntergeladen und als Anhang übernommen. Dabei erfährt der Server des Bildes, dass die E-Mail abgerufen wurde.'))
         self.cb_s_remote.setChecked(bool(settings.get('remote_images', True)))
-        self.cb_s_header = QCheckBox(_('Kopffeld mitdrucken'))
-        self.cb_s_header.setToolTip(_('Bei E-Mails ohne Anhang, deren Bilder im Text stehen: die ganze E-Mail '
-                                      'mit Absender, Empfänger, Datum, Betreff und Inhalt als ein Dokument drucken '
-                                      '(z. B. als Nachweis). Aus: nur die Bilder einzeln drucken.'))
-        self.cb_s_header.setChecked(bool(settings.get('print_header', False)))
-        self.cb_s_textimgs.toggled.connect(lambda on: (self.cb_s_remote.setEnabled(not on),
-                                                       self.cb_s_header.setEnabled(not on)))
+        self.cb_s_textimgs.toggled.connect(lambda on: self.cb_s_remote.setEnabled(not on))
         self.cb_s_remote.setEnabled(not self.cb_s_textimgs.isChecked())
-        self.cb_s_header.setEnabled(not self.cb_s_textimgs.isChecked())
-        for w in (self.cb_s_printed, self.cb_s_logos, self.cb_s_textimgs, self.cb_s_remote, self.cb_s_header):
+        for w in (self.cb_s_printed, self.cb_s_logos, self.cb_s_textimgs, self.cb_s_remote):
             v.addWidget(w)
         idx = max(0, lay.count() - 1)          # vor die Knöpfe Speichern/Abbrechen
         lay.insertWidget(idx, g)
@@ -5895,12 +5921,10 @@ def _settings_ok(self):
         s['hide_inline'] = self.cb_s_logos.isChecked()
         s['hide_text_images'] = self.cb_s_textimgs.isChecked()
         s['remote_images'] = self.cb_s_remote.isChecked()
-        s['print_header'] = self.cb_s_header.isChecked()
         _REMOTE_ENABLED[0] = s['remote_images']
         win = self._ppm_main
         if win is not None:
-            for cb, val in ((win.cb_hide_printed, s['hide_printed']), (win.cb_hide_inline, s['hide_inline']),
-                            (win.cb_header, s['print_header'])):
+            for cb, val in ((win.cb_hide_printed, s['hide_printed']), (win.cb_hide_inline, s['hide_inline'])):
                 cb.blockSignals(True)
                 cb.setChecked(val)
                 cb.blockSignals(False)
@@ -5967,6 +5991,83 @@ def _http_image(url):
         out = io.BytesIO()
         im.save(out, 'PNG')
     return out.getvalue(), 'PNG'
+
+
+# ---- „Header mitdrucken“ in der Druckleiste --------------------------------------
+_V35B_TR = {
+    'Header mitdrucken': {'en': 'Print header', 'fr': 'Imprimer l’en-tête', 'es': 'Imprimir encabezado',
+                          'it': 'Stampa intestazione', 'pt': 'Imprimir cabeçalho', 'nl': 'Header afdrukken',
+                          'pl': 'Drukuj nagłówek', 'ru': 'Печатать заголовок', 'tr': 'Başlığı yazdır'},
+    'Druckt über jedem markierten Anhang Absender, Empfänger, Datum, Betreff und Dateiname der E-Mail.': {
+        'en': 'Prints sender, recipient, date, subject and file name of the email above each checked attachment.'},
+    'Von': {'en': 'From', 'fr': 'De', 'es': 'De', 'it': 'Da', 'pt': 'De', 'nl': 'Van', 'pl': 'Od', 'ru': 'От', 'tr': 'Kimden'},
+    'An': {'en': 'To', 'fr': 'À', 'es': 'Para', 'it': 'A', 'pt': 'Para', 'nl': 'Aan', 'pl': 'Do', 'ru': 'Кому', 'tr': 'Kime'},
+    'Datum': {}, 'Betreff': {}, 'Datei': {},
+}
+try:
+    for _de, _tr in _V35B_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+def _header_lines(win, a):
+    cb = getattr(win, 'cb_header_print', None)
+    if cb is None or not cb.isChecked():
+        return None
+    sender = a.get('sender_name') or ''
+    if a.get('sender_addr') and a.get('sender_addr') not in sender:
+        sender = f"{sender} <{a['sender_addr']}>" if sender else a['sender_addr']
+    date = a.get('date') or ''
+    try:
+        if a.get('ts'):
+            date = datetime.fromtimestamp(a['ts']).strftime('%d.%m.%Y %H:%M')
+    except Exception:
+        pass
+    lines = [f"{_('Von')}: {sender}"]
+    if a.get('to'):
+        lines.append(f"{_('An')}: {a['to']}")
+    lines.append(f"{_('Datum')}: {date}")
+    lines.append(f"{_('Betreff')}: {a.get('subject') or ''}")
+    lines.append(f"{_('Datei')}: {a.get('filename') or ''}")
+    return lines
+
+
+_init_35b_orig = MainWindow.__init__
+
+
+def _init_35b(self, *args, **kwargs):
+    _init_35b_orig(self, *args, **kwargs)
+    try:
+        # alte Funktion „ganze E-Mail als Dokument“ abgeschaltet
+        self.cb_header.blockSignals(True)
+        self.cb_header.setChecked(False)
+        self.cb_header.blockSignals(False)
+        self.cb_header_print = QCheckBox(_('Header mitdrucken'))
+        self.cb_header_print.setToolTip(_('Druckt über jedem markierten Anhang Absender, Empfänger, Datum, Betreff und Dateiname der E-Mail.'))
+        self.cb_header_print.setChecked(bool(self.settings.get('print_header_block', False)))
+        lay = self.cb_dialog.parentWidget().layout()
+        lay.insertWidget(lay.indexOf(self.cb_dialog), self.cb_header_print)
+        self.cb_header_print.toggled.connect(lambda _v: self.save_settings())
+        self.load_cached_items()
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_35b
+
+_save_settings_35 = MainWindow.save_settings
+
+
+def _save_settings_35b(self, *args, **kwargs):
+    cb = getattr(self, 'cb_header_print', None)
+    if cb is not None:
+        self.settings['print_header_block'] = cb.isChecked()
+    return _save_settings_35(self, *args, **kwargs)
+
+
+MainWindow.save_settings = _save_settings_35b
 
 
 if __name__ == "__main__":
