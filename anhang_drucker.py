@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.3"
+APP_VERSION = "3.4"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
@@ -5036,6 +5036,10 @@ def _refresh_table_33(self, *args, **kwargs):
             if a.get('key') in printed:
                 it.setForeground(Qt.gray)
             self.table.setItem(r, col, it)
+            for c in (6, 7):            # Typ und Größe zentriert
+                cell = self.table.item(r, c)
+                if cell is not None:
+                    cell.setTextAlignment(Qt.AlignCenter)
         self.table.blockSignals(False)
         _update_count_label(self)
     except Exception:
@@ -5397,6 +5401,264 @@ def _on_refresh_33(self, *args, **kwargs):
 
 
 MainWindow.on_refresh = _on_refresh_33
+
+
+# ===========================================================================
+# Erweiterung 3.4 Verlinkte Bilder im E-Mail-Text
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 3.4 – verlinkte Bilder im E-Mail-Text
+#  Wird ein Bild aus dem Browser kopiert und in eine E-Mail eingefügt, enthält
+#  die E-Mail oft nur einen Link (<img src="https://…">). Solche Bilder lädt das
+#  Programm jetzt herunter und übernimmt sie als Anhang.
+#  * nicht bei Newslettern (Kopfzeile List-Unsubscribe) und nicht bei mehr als
+#    5 verlinkten Bildern
+#  * Zählpixel und Logos fallen über die Bildgröße heraus
+#  * abschaltbar: Menü Einstellungen → „Verlinkte Bilder aus dem E-Mail-Text laden“
+# ---------------------------------------------------------------------------
+
+_REMOTE_MAX_IMAGES = 5
+_REMOTE_MAX_BYTES = 15 * 1024 * 1024
+_REMOTE_HTML_MAX = 60000        # nur „normale“ E-Mails, keine riesigen Newsletter
+_REMOTE_ENABLED = [True]
+_IMG_TAG_RE = _re33.compile(r'<img\b[^>]*>', _re33.I)
+_SRC_RE = _re33.compile(r'\bsrc\s*=\s*["\']?(https?://[^"\'\s>]+)', _re33.I)
+_WH_RE = _re33.compile(r'\b(width|height)\s*=\s*["\']?(\d+)', _re33.I)
+
+_V34_TR = {
+    'Verlinkte Bilder aus dem E-Mail-Text laden': {
+        'en': 'Load linked images from the email text', 'fr': 'Charger les images liées dans le texte',
+        'es': 'Cargar imágenes enlazadas del texto', 'it': 'Carica le immagini collegate nel testo',
+        'pt': 'Carregar imagens ligadas no texto', 'nl': 'Gekoppelde afbeeldingen uit de tekst laden',
+        'pl': 'Wczytuj obrazy z linków w treści', 'ru': 'Загружать изображения по ссылкам из текста',
+        'tr': 'Metindeki bağlantılı resimleri yükle'},
+    'Bilder, die in der E-Mail nur als Link stehen (z. B. aus dem Browser kopiert), werden heruntergeladen und als Anhang übernommen. Dabei erfährt der Server des Bildes, dass die E-Mail abgerufen wurde.': {
+        'en': 'Images that appear in the email only as a link (e.g. copied from a browser) are downloaded and added as attachments. The image’s server learns that the email was retrieved.'},
+}
+try:
+    for _de, _tr in _V34_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+def _http_image(url):
+    req = _urlrequest.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PrintPilotMail',
+                                            'Accept': 'image/jpeg,image/png,image/*;q=0.8'})
+    with _urlrequest.urlopen(req, timeout=12) as r:
+        data = r.read(_REMOTE_MAX_BYTES + 1)
+    if len(data) > _REMOTE_MAX_BYTES:
+        raise RuntimeError('zu groß')
+    if data[:3] == b'\xff\xd8\xff':
+        return data, 'JPEG'
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return data, 'PNG'
+    # anderes Format (z. B. WebP/GIF): wenn Qt es lesen kann, als PNG umwandeln
+    img = QImage.fromData(data)
+    if img.isNull():
+        raise RuntimeError('kein JPEG/PNG')
+    ba = QByteArray()
+    buf = _QBuffer(ba)
+    buf.open(_QIODevice.WriteOnly)
+    img.save(buf, 'PNG')
+    buf.close()
+    return bytes(ba), 'PNG'
+
+
+def _remote_name(url, i, ftype):
+    base = os.path.basename(_urlparse.urlsplit(url).path) or f'bild_{i + 1}'
+    base = _urlparse.unquote(base)
+    stem = os.path.splitext(base)[0] or f'bild_{i + 1}'
+    stem = safe_filename(stem)[:60] if 'safe_filename' in globals() else stem[:60]
+    return f'{stem}.{"png" if ftype == "PNG" else "jpg"}'
+
+
+def _html_parts(msg):
+    for p in walk_parts(msg.get('payload') or {}):
+        if (p.get('mimeType') or '').lower() == 'text/html':
+            data = (p.get('body') or {}).get('data')
+            if data:
+                try:
+                    yield p, base64.urlsafe_b64decode(data.encode('ascii')).decode('utf-8', 'replace')
+                except Exception:
+                    pass
+
+
+def _remote_image_atts(msg, existing):
+    if not _REMOTE_ENABLED[0]:
+        return []
+    if header(msg, 'List-Unsubscribe'):
+        return []
+    if any(a.get('type') in ('JPEG', 'PNG') for a in existing):
+        return []            # Bilder sind schon eingebettet
+    urls = []
+    for p, html in _html_parts(msg):
+        if len(html) > _REMOTE_HTML_MAX:
+            continue
+        for tag in _IMG_TAG_RE.findall(html):
+            m = _SRC_RE.search(tag)
+            if not m:
+                continue
+            dims = {k.lower(): int(v) for k, v in _WH_RE.findall(tag)}
+            if dims and min(dims.values()) < 50:
+                continue      # Zählpixel / Symbol
+            url = m.group(1).replace('&amp;', '&')
+            if url not in urls:
+                urls.append(url)
+    if not urls or len(urls) > _REMOTE_MAX_IMAGES:
+        return []
+    sender_raw = header(msg, 'From')
+    name, addr = parseaddr(sender_raw)
+    try:
+        ts = int(msg.get('internalDate', '0')) / 1000.0
+    except ValueError:
+        ts = 0
+    if not ts:
+        try:
+            ts = parsedate_to_datetime(header(msg, 'Date')).timestamp()
+        except Exception:
+            ts = 0
+    out = []
+    for i, url in enumerate(urls):
+        try:
+            data, ftype = _http_image(url)
+        except Exception:
+            continue
+        w, h = _img_dims(data)
+        fname = _remote_name(url, i, ftype)
+        out.append({
+            'key': f"{msg['id']}:url{i}:{fname}", 'msg_id': msg['id'], 'thread_id': msg.get('threadId'),
+            'att_id': '#url:' + url, 'inline_data': None, 'filename': fname, 'type': ftype,
+            'size': len(data), 'w': w, 'h': h, 'inline': True, 'pages': 1, 'remote': True,
+            'sender_name': name or addr, 'sender_addr': addr,
+            'subject': header(msg, 'Subject') or '(kein Betreff)', 'ts': ts,
+            'to': header(msg, 'To'), 'cc': header(msg, 'Cc'), 'date': header(msg, 'Date'),
+        })
+    return out
+
+
+_extract_attachments_34 = extract_attachments
+
+
+def extract_attachments(msg):
+    atts = _extract_attachments_34(msg)
+    try:
+        if not any(a.get('type') == 'PDF' for a in atts):
+            atts += _remote_image_atts(msg, atts)
+    except Exception:
+        traceback.print_exc()
+    return atts
+
+
+_multi_download_34 = MultiBackend.download_attachment
+
+
+def _multi_download_v34(self, mid, att_id, *args, **kwargs):
+    if isinstance(att_id, str) and att_id.startswith('#url:'):
+        return _http_image(att_id[5:])[0]
+    return _multi_download_34(self, mid, att_id, *args, **kwargs)
+
+
+MultiBackend.download_attachment = _multi_download_v34
+
+
+# IMAP: kleine Text-E-Mails ohne Anhang ebenfalls lesen (sie können Bild-Links enthalten)
+_TEXT_HTML_SIZE_RE = _HTML_BS_RE
+
+
+def _imap_get_messages_34(self, ids, progress=None):
+    import re
+    results = {}
+    uid_map = {self._uid(m): m for m in ids}
+    uids = list(uid_map)
+    wanted = []
+    for i in range(0, len(uids), 100):
+        chunk = uids[i:i + 100]
+        typ, data = self._cmd(lambda c: c.uid, 'FETCH', ','.join(chunk),
+                              '(UID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (LIST-UNSUBSCRIBE)])')
+        records = []
+        for item in data or []:
+            piece = (item[0] + b' ' + item[1]) if isinstance(item, tuple) else (item or b'')
+            if re.match(rb'\d+ \(', piece) or not records:
+                records.append(piece)
+            else:
+                records[-1] += piece
+        for rec in records:
+            txt = rec.decode('utf-8', 'replace')
+            m = re.search(r'UID (\d+)', txt)
+            if not m:
+                continue
+            uid = m.group(1)
+            mid = uid_map.get(uid, self._mid(uid))
+            low = txt.lower()
+            sizes = [int(s) for s in _HTML_BS_RE.findall(low)]
+            newsletter = 'list-unsubscribe:' in low
+            interesting = any(k in low for k in INTERESTING_BS)
+            big_html = any(s >= _HTML_BIG for s in sizes)
+            small_html = (_REMOTE_ENABLED[0] and not newsletter and sizes and max(sizes) <= _REMOTE_HTML_MAX
+                          and _HTML_SIZE_HAS_IMG(low))
+            if interesting or big_html or small_html:
+                wanted.append(uid)
+            else:
+                results[mid] = {'id': mid, 'payload': {'headers': []}}
+    for n, uid in enumerate(wanted, 1):
+        mid = uid_map.get(uid, self._mid(uid))
+        try:
+            results[mid] = self.get_message(mid)
+        except Exception:
+            traceback.print_exc()
+        if progress:
+            progress(n, len(wanted))
+    try:
+        if isinstance(self._cache, dict):
+            self._cache.clear()
+    except Exception:
+        pass
+    return results
+
+
+def _HTML_SIZE_HAS_IMG(low):
+    # BODYSTRUCTURE verrät nicht, ob <img> im Text steht – darum jede kleine HTML-E-Mail lesen
+    return True
+
+
+ImapMail.get_messages = _imap_get_messages_34
+
+
+# Menüpunkt zum Abschalten
+_init_34_orig = MainWindow.__init__
+
+
+def _init_34(self, *args, **kwargs):
+    _REMOTE_ENABLED[0] = bool(self.settings.get('remote_images', True)) if hasattr(self, 'settings') else True
+    _init_34_orig(self, *args, **kwargs)
+    _REMOTE_ENABLED[0] = bool(self.settings.get('remote_images', True))
+    try:
+        for act in self.menuBar().actions():
+            m = act.menu()
+            if m is None:
+                continue
+            if any(a.text() == _('Einstellungen …') for a in m.actions()):
+                a = QAction(_('Verlinkte Bilder aus dem E-Mail-Text laden'), self)
+                a.setCheckable(True)
+                a.setChecked(_REMOTE_ENABLED[0])
+                a.setToolTip(_('Bilder, die in der E-Mail nur als Link stehen (z. B. aus dem Browser kopiert), werden heruntergeladen und als Anhang übernommen. Dabei erfährt der Server des Bildes, dass die E-Mail abgerufen wurde.'))
+                m.setToolTipsVisible(True)
+
+                def _toggle(v):
+                    _REMOTE_ENABLED[0] = bool(v)
+                    self.settings['remote_images'] = bool(v)
+                    self.save_settings()
+                a.toggled.connect(_toggle)
+                m.addSeparator()
+                m.addAction(a)
+                break
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_34
 
 
 if __name__ == "__main__":

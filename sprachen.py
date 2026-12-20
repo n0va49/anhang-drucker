@@ -4551,6 +4551,7 @@ MANUAL.update({
         ('2. Anhänge abrufen', [
             'Das Programm sucht E-Mails mit PDF-, JPEG- und PNG-Anhängen und zeigt sie in der Liste.',
             'Bilder, die direkt im Text einer E-Mail stehen und nicht als Anhang geschickt wurden, werden automatisch in einen Anhang umgewandelt. Sie erscheinen in der Liste mit dem Zusatz „(Bild im Text)“ und lassen sich wie jeder andere Anhang drucken. Sehr kleine Bilder wie Logos und Symbole werden dabei übergangen.',
+            'Steht ein Bild nur als Link im Text (z. B. aus dem Browser kopiert und eingefügt), lädt das Programm es herunter und übernimmt es ebenfalls. Newsletter sind davon ausgenommen. Abschalten: Menü Einstellungen → „Verlinkte Bilder aus dem E-Mail-Text laden“.',
             '„Automatisch abrufen alle … Sek.“ hält die Liste aktuell. „E-Mails jetzt abrufen“ sucht sofort.',
             'Oben stellen Sie Zeitraum und Dateitypen ein. Das Suchfeld filtert nach Absender, Betreff oder Dateiname.',
             'Die Spalte „Konto“ zeigt, aus welchem Postfach ein Anhang stammt. Spalten lassen sich mit der Maus verschieben, die Reihenfolge bleibt gespeichert.',
@@ -4607,6 +4608,7 @@ MANUAL.update({
         ('2. Fetching attachments', [
             'The program searches for emails with PDF, JPEG and PNG attachments and shows them in the list.',
             'Pictures placed directly in the text of an email instead of being attached are automatically turned into attachments. They appear in the list marked “(image in text)” and can be printed like any other attachment. Very small pictures such as logos and icons are skipped.',
+            'If a picture is only linked in the text (e.g. copied from a browser and pasted), the program downloads it and adds it too. Newsletters are excluded. To turn this off: Settings menu → “Load linked images from the email text”.',
             '“Check automatically every … s” keeps the list up to date. “Check emails now” searches immediately.',
             'At the top you set the time range and file types. The search box filters by sender, subject or file name.',
             'The “Account” column shows which mailbox an attachment came from. Columns can be rearranged by dragging; the order is remembered.',
