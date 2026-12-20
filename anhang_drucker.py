@@ -40,8 +40,8 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.5"
-TRIAL_DAYS = 3
+APP_VERSION = "3.6"
+TRIAL_DAYS = 14
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
 COPYRIGHT_YEAR = 2026

@@ -4581,7 +4581,7 @@ MANUAL.update({
             'Bei einer neuen Version auf „Installieren“ klicken. Das Programm lädt das Update, beendet sich kurz und startet aktualisiert neu. Einstellungen, Konten und Lizenz bleiben erhalten.',
         ]),
         ('7. Lizenz', [
-            'Sie können das Programm 3 Tage kostenlos testen.',
+            'Sie können das Programm 14 Tage kostenlos testen.',
             'Der Lizenzstatus steht unten rechts in der Fußzeile. Über „Lizenz eingeben / kaufen …“ oder Menü Lizenz fügen Sie den Lizenzschlüssel ein und klicken auf „Aktivieren“.',
         ]),
         ('8. Datenschutz', [
@@ -4638,7 +4638,7 @@ MANUAL.update({
             'When a new version is available, click “Install”. The program downloads the update, closes briefly and restarts updated. Settings, accounts and licence are kept.',
         ]),
         ('7. Licence', [
-            'You can try the program free for 3 days.',
+            'You can try the program free for 14 days.',
             'The licence status is shown at the bottom right of the status bar. Use “Enter / buy licence …” or the Licence menu to paste your licence key and click “Activate”.',
         ]),
         ('8. Privacy', [
@@ -4694,7 +4694,7 @@ MANUAL.update({
             'Pour une nouvelle version, cliquez sur « Installer ». Le programme télécharge la mise à jour, se ferme brièvement et redémarre. Paramètres, comptes et licence sont conservés.',
         ]),
         ('7. Licence', [
-            'Vous pouvez tester le programme gratuitement pendant 3 jours.',
+            'Vous pouvez tester le programme gratuitement pendant 14 jours.',
             'L’état de la licence figure en bas à droite. Via le lien de licence ou le menu Licence, collez la clé et cliquez sur « Activer ».',
         ]),
         ('8. Protection des données', [
@@ -4748,7 +4748,7 @@ MANUAL.update({
             'Si hay una versión nueva, pulse «Instalar». El programa descarga la actualización, se cierra un momento y se reinicia. Ajustes, cuentas y licencia se conservan.',
         ]),
         ('7. Licencia', [
-            'Puede probar el programa gratis durante 3 días.',
+            'Puede probar el programa gratis durante 14 días.',
             'El estado de la licencia aparece abajo a la derecha. Con el enlace de licencia o el menú Licencia, pegue la clave y pulse «Activar».',
         ]),
         ('8. Privacidad', [
@@ -4802,7 +4802,7 @@ MANUAL.update({
             'Per una nuova versione cliccate «Installa». Il programma scarica l’aggiornamento, si chiude brevemente e si riavvia. Impostazioni, account e licenza restano invariati.',
         ]),
         ('7. Licenza', [
-            'Potete provare il programma gratuitamente per 3 giorni.',
+            'Potete provare il programma gratuitamente per 14 giorni.',
             'Lo stato della licenza è in basso a destra. Tramite il link della licenza o il menu Licenza incollate la chiave e cliccate «Attiva».',
         ]),
         ('8. Privacy', [
@@ -4856,7 +4856,7 @@ MANUAL.update({
             'Se houver uma versão nova, clique em «Instalar». O programa descarrega a atualização, fecha-se brevemente e reinicia. Definições, contas e licença mantêm-se.',
         ]),
         ('7. Licença', [
-            'Pode experimentar o programa gratuitamente durante 3 dias.',
+            'Pode experimentar o programa gratuitamente durante 14 dias.',
             'O estado da licença aparece em baixo à direita. Através da ligação da licença ou do menu Licença, cole a chave e clique em «Ativar».',
         ]),
         ('8. Privacidade', [
@@ -4910,7 +4910,7 @@ MANUAL.update({
             'Bij een nieuwe versie klikt u op „Installeren”. Het programma downloadt de update, sluit kort af en start bijgewerkt opnieuw. Instellingen, accounts en licentie blijven behouden.',
         ]),
         ('7. Licentie', [
-            'U kunt het programma 3 dagen gratis uitproberen.',
+            'U kunt het programma 14 dagen gratis uitproberen.',
             'De licentiestatus staat rechtsonder. Via de licentielink of het menu Licentie plakt u de sleutel en klikt u op „Activeren”.',
         ]),
         ('8. Privacy', [
@@ -4964,7 +4964,7 @@ MANUAL.update({
             'Gdy jest nowa wersja, kliknij „Zainstaluj”. Program pobiera aktualizację, na chwilę się zamyka i uruchamia ponownie. Ustawienia, konta i licencja pozostają bez zmian.',
         ]),
         ('7. Licencja', [
-            'Możesz bezpłatnie testować program przez 3 dni.',
+            'Możesz bezpłatnie testować program przez 14 dni.',
             'Stan licencji widać w prawym dolnym rogu. Przez link licencji lub menu Licencja wklej klucz i kliknij „Aktywuj”.',
         ]),
         ('8. Prywatność', [
@@ -5018,7 +5018,7 @@ MANUAL.update({
             'Если есть новая версия, нажмите «Установить». Программа загрузит обновление, ненадолго закроется и запустится снова. Настройки, ящики и лицензия сохраняются.',
         ]),
         ('7. Лицензия', [
-            'Программу можно бесплатно опробовать в течение 3 дней.',
+            'Программу можно бесплатно опробовать в течение 14 дней.',
             'Состояние лицензии отображается справа внизу. Через ссылку лицензии или меню «Лицензия» вставьте ключ и нажмите «Активировать».',
         ]),
         ('8. Конфиденциальность', [
@@ -5072,7 +5072,7 @@ MANUAL.update({
             'Yeni bir sürüm varsa „Yükle”ye tıklayın. Program güncellemeyi indirir, kısa süre kapanır ve güncellenmiş olarak yeniden başlar. Ayarlar, hesaplar ve lisans korunur.',
         ]),
         ('7. Lisans', [
-            'Programı 3 gün ücretsiz deneyebilirsiniz.',
+            'Programı 14 gün ücretsiz deneyebilirsiniz.',
             'Lisans durumu sağ altta görünür. Lisans bağlantısı veya Lisans menüsü üzerinden anahtarı yapıştırın ve „Etkinleştir”e tıklayın.',
         ]),
         ('8. Gizlilik', [
