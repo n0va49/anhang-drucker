@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.2"
+APP_VERSION = "3.3"
 TRIAL_DAYS = 3
 SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
 COPYRIGHT_HOLDER = "N0VA49"
@@ -4180,8 +4180,8 @@ MainWindow.status = _status_30
 import weakref as _weakref
 
 _V31_TR = {
-    'Markierte drucken': {'en': 'Print selected', 'fr': 'Imprimer la sélection', 'es': 'Imprimir selección',
-                          'it': 'Stampa selezionati', 'nl': 'Selectie afdrukken', 'pl': 'Drukuj zaznaczone'},
+    'Markierte drucken': {'en': 'Print checked', 'pt': 'Imprimir assinalados', 'ru': 'Печать отмеченных', 'tr': 'İşaretlileri yazdır', 'fr': 'Imprimer la sélection', 'es': 'Imprimir marcados',
+                          'it': 'Stampa selezionati', 'nl': 'Aangevinkte afdrukken', 'pl': 'Drukuj zaznaczone'},
     'Konto': {'en': 'Account', 'fr': 'Compte', 'es': 'Cuenta', 'it': 'Account', 'nl': 'Account', 'pl': 'Konto'},
     'Spalten lassen sich mit der Maus verschieben.': {'en': 'Columns can be rearranged by dragging.'},
 }
@@ -4260,11 +4260,6 @@ def _restyle(win):
             'QPushButton { padding: 0px 6px; border: none; background: transparent; text-decoration: underline;'
             f' color: {link}; }}'
             f'QPushButton:hover {{ color: {"#aecbfa" if dark else "#0842a0"}; }}')
-    except Exception:
-        pass
-    try:
-        if getattr(win, 'lbl_support', None) is not None:
-            win.lbl_support.setText(f'{_("Support:")} <a href="mailto:{SUPPORT_EMAIL}" style="color:{link}">{SUPPORT_EMAIL}</a>')
     except Exception:
         pass
     try:
@@ -4392,26 +4387,8 @@ def _init_31(self, *args, **kwargs):
         hh.setSectionResizeMode(col, QHeaderView.Interactive)
         t.setColumnWidth(col, 170)
         hh.setToolTip(_('Spalten lassen sich mit der Maus verschieben.'))
-        state = self.settings.get('header_state')
-        if state:
-            hh.restoreState(QByteArray.fromBase64(state.encode('ascii')))
-            hh.setSectionsMovable(True)
         hh.sectionMoved.connect(lambda *_a: QTimer.singleShot(0, self.save_settings))
         _refresh_table_31(self)
-    except Exception:
-        traceback.print_exc()
-    # Support-Adresse klein in der Fußzeile
-    try:
-        if SUPPORT_EMAIL:
-            self.lbl_support = QLabel()
-            self.lbl_support.setOpenExternalLinks(False)
-            self.lbl_support.linkActivated.connect(lambda _l: open_support_mail(self))
-            self.lbl_support.setToolTip(_('Support kontaktieren …'))
-            f = self.lbl_support.font()
-            f.setPointSizeF(max(7.0, f.pointSizeF() * 0.85))
-            self.lbl_support.setFont(f)
-            sb = self.statusBar()
-            sb.insertPermanentWidget(0, self.lbl_support)
     except Exception:
         traceback.print_exc()
     _restyle(self)
@@ -4782,6 +4759,644 @@ def _init_upd(self, *args, **kwargs):
 
 
 MainWindow.__init__ = _init_upd
+
+
+# ===========================================================================
+# Erweiterung 3.3 Seiten, Zeilenklick, Rahmen, Übersetzungen
+# ===========================================================================
+# ---------------------------------------------------------------------------
+# PrintPilot Mail 3.3
+#  * Spalte „Seiten“ (zwischen „Anhänge“ und „Typ“), Seitensumme über der Liste
+#  * Klick auf eine Zeile setzt/entfernt das Häkchen
+#  * Tabelle mit geschlossenem Rahmen auch im hellen Design
+#  * Übersetzungen der neuen Bedienelemente
+# ---------------------------------------------------------------------------
+
+_V33_TR = {
+    'Seiten': {'en': 'Pages', 'fr': 'Pages', 'es': 'Páginas', 'it': 'Pagine', 'pt': 'Páginas', 'nl': "Pagina's",
+               'pl': 'Strony', 'ru': 'Страниц', 'tr': 'Sayfa'},
+    '{n} Seiten gesamt': {'en': '{n} pages in total', 'fr': '{n} pages au total', 'es': '{n} páginas en total',
+                          'it': '{n} pagine in totale', 'pt': '{n} páginas no total', 'nl': "{n} pagina's in totaal",
+                          'pl': 'łącznie {n} stron', 'ru': 'всего страниц: {n}', 'tr': 'toplam {n} sayfa'},
+    'davon {n} markiert': {'en': '{n} of them checked', 'fr': 'dont {n} cochées', 'es': '{n} de ellas marcadas',
+                           'it': 'di cui {n} selezionate', 'pt': '{n} delas assinaladas', 'nl': 'waarvan {n} aangevinkt',
+                           'pl': 'w tym {n} zaznaczonych', 'ru': 'из них отмечено {n}', 'tr': '{n} tanesi işaretli'},
+    'Seitenzahl noch unbekannt – „E-Mails jetzt abrufen“ ermittelt sie.': {
+        'en': 'Page count not known yet – “Check emails now” determines it.'},
+    # Kontenverwaltung, Microsoft, Updates usw. (Deutsch → übrige Sprachen)
+    'E-Mail-Konten …': {'fr': 'Comptes e-mail …', 'es': 'Cuentas de correo …', 'it': 'Account e-mail …',
+                        'pt': 'Contas de e-mail …', 'nl': 'E-mailaccounts …', 'pl': 'Konta e-mail …',
+                        'ru': 'Почтовые ящики …', 'tr': 'E-posta hesapları …'},
+    'E-Mail-Konten': {'fr': 'Comptes e-mail', 'es': 'Cuentas de correo', 'it': 'Account e-mail',
+                      'pt': 'Contas de e-mail', 'nl': 'E-mailaccounts', 'pl': 'Konta e-mail',
+                      'ru': 'Почтовые ящики', 'tr': 'E-posta hesapları'},
+    'Konto {n}': {'fr': 'Compte {n}', 'es': 'Cuenta {n}', 'it': 'Account {n}', 'pt': 'Conta {n}',
+                  'nl': 'Account {n}', 'pl': 'Konto {n}', 'ru': 'Ящик {n}', 'tr': 'Hesap {n}'},
+    'Konto': {'ru': 'Ящик', 'tr': 'Hesap', 'pt': 'Conta'},
+    'Hauptkonto': {'fr': 'Compte principal', 'es': 'Cuenta principal', 'it': 'Account principale',
+                   'pt': 'Conta principal', 'nl': 'Hoofdaccount', 'pl': 'Konto główne', 'ru': 'Основной ящик',
+                   'tr': 'Ana hesap'},
+    'nicht eingerichtet': {'fr': 'non configuré', 'es': 'sin configurar', 'it': 'non configurato',
+                           'pt': 'não configurada', 'nl': 'niet ingesteld', 'pl': 'nieskonfigurowane',
+                           'ru': 'не настроен', 'tr': 'ayarlanmadı'},
+    'Einrichten …': {'fr': 'Configurer …', 'es': 'Configurar …', 'it': 'Configura …', 'pt': 'Configurar …',
+                     'nl': 'Instellen …', 'pl': 'Skonfiguruj …', 'ru': 'Настроить …', 'tr': 'Ayarla …'},
+    'Ändern …': {'fr': 'Modifier …', 'es': 'Cambiar …', 'it': 'Modifica …', 'pt': 'Alterar …',
+                 'nl': 'Wijzigen …', 'pl': 'Zmień …', 'ru': 'Изменить …', 'tr': 'Değiştir …'},
+    'Entfernen': {'fr': 'Supprimer', 'es': 'Quitar', 'it': 'Rimuovi', 'pt': 'Remover', 'nl': 'Verwijderen',
+                  'pl': 'Usuń', 'ru': 'Удалить', 'tr': 'Kaldır'},
+    'Bis zu drei Postfächer können verknüpft werden. Die Anhänge aller Konten erscheinen gemeinsam in der Liste.': {
+        'fr': 'Jusqu’à trois boîtes aux lettres peuvent être reliées. Les pièces jointes de tous les comptes apparaissent ensemble dans la liste.',
+        'es': 'Se pueden vincular hasta tres buzones. Los adjuntos de todas las cuentas aparecen juntos en la lista.',
+        'it': 'Si possono collegare fino a tre caselle. Gli allegati di tutti gli account compaiono insieme nella lista.',
+        'pt': 'Podem ser ligadas até três caixas de correio. Os anexos de todas as contas aparecem juntos na lista.',
+        'nl': 'Er kunnen tot drie mailboxen worden gekoppeld. De bijlagen van alle accounts staan samen in de lijst.',
+        'pl': 'Można połączyć do trzech skrzynek. Załączniki ze wszystkich kont pojawiają się razem na liście.',
+        'ru': 'Можно подключить до трёх почтовых ящиков. Вложения из всех ящиков отображаются в одном списке.',
+        'tr': 'En fazla üç posta kutusu bağlanabilir. Tüm hesapların ekleri listede birlikte görünür.'},
+    'Konto {n} wirklich entfernen? Die Anhänge dieses Kontos verschwinden aus der Liste.': {
+        'fr': 'Supprimer vraiment le compte {n} ? Ses pièces jointes disparaîtront de la liste.',
+        'es': '¿Quitar la cuenta {n}? Sus adjuntos desaparecerán de la lista.',
+        'it': 'Rimuovere davvero l’account {n}? I suoi allegati spariranno dalla lista.',
+        'pt': 'Remover mesmo a conta {n}? Os anexos desta conta desaparecem da lista.',
+        'nl': 'Account {n} echt verwijderen? De bijlagen van dit account verdwijnen uit de lijst.',
+        'pl': 'Na pewno usunąć konto {n}? Jego załączniki znikną z listy.',
+        'ru': 'Удалить ящик {n}? Его вложения исчезнут из списка.',
+        'tr': 'Hesap {n} gerçekten kaldırılsın mı? Bu hesabın ekleri listeden kaybolur.'},
+    'Konto {n}: {fehler}': {'fr': 'Compte {n} : {fehler}', 'es': 'Cuenta {n}: {fehler}', 'it': 'Account {n}: {fehler}',
+                            'pt': 'Conta {n}: {fehler}', 'nl': 'Account {n}: {fehler}', 'pl': 'Konto {n}: {fehler}',
+                            'ru': 'Ящик {n}: {fehler}', 'tr': 'Hesap {n}: {fehler}'},
+    'Fehler': {'fr': 'Erreur', 'es': 'Error', 'it': 'Errore', 'pt': 'Erro', 'nl': 'Fout', 'pl': 'Błąd',
+               'ru': 'Ошибка', 'tr': 'Hata'},
+    'Beidseitig drucken': {'pt': 'Frente e verso'},
+    'Nach Updates suchen …': {'fr': 'Rechercher des mises à jour …', 'es': 'Buscar actualizaciones …',
+                              'it': 'Cerca aggiornamenti …', 'pt': 'Procurar atualizações …',
+                              'nl': 'Naar updates zoeken …', 'pl': 'Sprawdź aktualizacje …',
+                              'ru': 'Проверить обновления …', 'tr': 'Güncellemeleri denetle …'},
+    'Automatisch nach Updates suchen': {'fr': 'Rechercher automatiquement les mises à jour',
+                                        'es': 'Buscar actualizaciones automáticamente',
+                                        'it': 'Cerca aggiornamenti automaticamente',
+                                        'pt': 'Procurar atualizações automaticamente',
+                                        'nl': 'Automatisch naar updates zoeken',
+                                        'pl': 'Automatycznie sprawdzaj aktualizacje',
+                                        'ru': 'Проверять обновления автоматически',
+                                        'tr': 'Güncellemeleri otomatik denetle'},
+    'Installieren': {'fr': 'Installer', 'es': 'Instalar', 'it': 'Installa', 'pt': 'Instalar', 'nl': 'Installeren',
+                     'pl': 'Zainstaluj', 'ru': 'Установить', 'tr': 'Yükle'},
+    'Später': {'fr': 'Plus tard', 'es': 'Más tarde', 'it': 'Più tardi', 'pt': 'Mais tarde', 'nl': 'Later',
+               'pl': 'Później', 'ru': 'Позже', 'tr': 'Sonra'},
+    'Diese Version überspringen': {'fr': 'Ignorer cette version', 'es': 'Omitir esta versión',
+                                   'it': 'Salta questa versione', 'pt': 'Ignorar esta versão',
+                                   'nl': 'Deze versie overslaan', 'pl': 'Pomiń tę wersję',
+                                   'ru': 'Пропустить эту версию', 'tr': 'Bu sürümü atla'},
+    'Version {neu} ist verfügbar (installiert: {alt}).': {
+        'fr': 'La version {neu} est disponible (installée : {alt}).',
+        'es': 'La versión {neu} está disponible (instalada: {alt}).',
+        'it': 'È disponibile la versione {neu} (installata: {alt}).',
+        'pt': 'A versão {neu} está disponível (instalada: {alt}).',
+        'nl': 'Versie {neu} is beschikbaar (geïnstalleerd: {alt}).',
+        'pl': 'Dostępna jest wersja {neu} (zainstalowana: {alt}).',
+        'ru': 'Доступна версия {neu} (установлена: {alt}).',
+        'tr': 'Sürüm {neu} mevcut (yüklü: {alt}).'},
+    'Jetzt installieren? Das Programm wird dazu kurz beendet und danach neu gestartet.': {
+        'fr': 'Installer maintenant ? Le programme se ferme brièvement puis redémarre.',
+        'es': '¿Instalar ahora? El programa se cerrará un momento y se reiniciará.',
+        'it': 'Installare ora? Il programma si chiude brevemente e poi si riavvia.',
+        'pt': 'Instalar agora? O programa fecha-se brevemente e depois reinicia.',
+        'nl': 'Nu installeren? Het programma sluit kort af en start daarna opnieuw.',
+        'pl': 'Zainstalować teraz? Program na chwilę się zamknie i uruchomi ponownie.',
+        'ru': 'Установить сейчас? Программа ненадолго закроется и запустится снова.',
+        'tr': 'Şimdi yüklensin mi? Program kısa süre kapanıp yeniden başlar.'},
+    'Sie haben die neueste Version ({version}).': {
+        'fr': 'Vous avez la dernière version ({version}).', 'es': 'Tiene la versión más reciente ({version}).',
+        'it': 'Avete la versione più recente ({version}).', 'pt': 'Tem a versão mais recente ({version}).',
+        'nl': 'U hebt de nieuwste versie ({version}).', 'pl': 'Masz najnowszą wersję ({version}).',
+        'ru': 'У вас последняя версия ({version}).', 'tr': 'En yeni sürüme sahipsiniz ({version}).'},
+    'Update wird geladen …': {'fr': 'Téléchargement de la mise à jour …', 'es': 'Descargando actualización …',
+                              'it': 'Download dell’aggiornamento …', 'pt': 'A descarregar atualização …',
+                              'nl': 'Update wordt gedownload …', 'pl': 'Pobieranie aktualizacji …',
+                              'ru': 'Загрузка обновления …', 'tr': 'Güncelleme indiriliyor …'},
+    MS_LABEL: {'fr': MS_LABEL, 'es': MS_LABEL, 'it': MS_LABEL, 'pt': MS_LABEL, 'nl': MS_LABEL, 'pl': MS_LABEL,
+               'ru': MS_LABEL, 'tr': MS_LABEL},
+    'Bitte im Browser bei Microsoft anmelden …': {
+        'fr': 'Veuillez vous connecter à Microsoft dans le navigateur …',
+        'es': 'Inicie sesión en Microsoft en el navegador …', 'it': 'Accedete a Microsoft nel browser …',
+        'pt': 'Inicie sessão na Microsoft no navegador …', 'nl': 'Meld u in de browser aan bij Microsoft …',
+        'pl': 'Zaloguj się do Microsoft w przeglądarce …', 'ru': 'Войдите в Microsoft в браузере …',
+        'tr': 'Lütfen tarayıcıda Microsoft’a giriş yapın …'},
+}
+try:
+    for _de, _tr in _V33_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+# ---- Seitenzahl beim Abrufen ermitteln (ohne zusätzliche Downloads) ----------------
+
+def _count_pdf_pages(data):
+    try:
+        import pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(data)
+        try:
+            return len(pdf)
+        finally:
+            pdf.close()
+    except Exception:
+        return None
+
+
+_mime_to_payload_orig = mime_to_payload
+
+
+def mime_to_payload(part, part_id='0'):
+    node = _mime_to_payload_orig(part, part_id)
+    try:
+        body = node.get('body') or {}
+        if body.get('attachmentId') and not node.get('parts'):
+            mime = (node.get('mimeType') or '').lower()
+            fname = (node.get('filename') or '').lower()
+            if mime == 'application/pdf' or fname.endswith('.pdf'):
+                n = _count_pdf_pages(part.get_payload(decode=True) or b'')
+                if n:
+                    node['pages'] = n
+            elif mime.startswith('image/'):
+                node['pages'] = 1
+    except Exception:
+        pass
+    return node
+
+
+_extract_attachments_orig = extract_attachments
+
+
+def extract_attachments(msg):
+    atts = _extract_attachments_orig(msg)
+    try:
+        pages = {}
+        for p in walk_parts(msg.get('payload') or {}):
+            if p.get('pages'):
+                pages[p.get('partId')] = p['pages']
+        for a in atts:
+            if a.get('att_id') in pages:
+                a['pages'] = pages[a['att_id']]
+            elif a.get('type') in ('JPEG', 'PNG'):
+                a['pages'] = 1
+    except Exception:
+        pass
+    return atts
+
+
+def _pages_of(win, a):
+    """Seitenzahl eines Listeneintrags: aus den Metadaten oder aus der Datei im Zwischenspeicher."""
+    if a.get('kind') == 'mail':
+        return None
+    if a.get('type') in ('JPEG', 'PNG'):
+        return 1
+    if a.get('pages'):
+        return int(a['pages'])
+    cache = win.state.setdefault('pages', {})
+    key = a.get('key')
+    if key in cache:
+        return cache[key]
+    try:
+        p = win.local_path(a)
+        if os.path.exists(p) and os.path.getsize(p) > 0:
+            import pypdfium2 as pdfium
+            pdf = pdfium.PdfDocument(p)
+            try:
+                n = len(pdf)
+            finally:
+                pdf.close()
+            cache[key] = n
+            return n
+    except Exception:
+        pass
+    return None
+
+
+# ---- Tabelle -------------------------------------------------------------------
+
+_HEADER_COLS = 11
+_W_PAGES = 55
+_W_PRINTED = 108
+
+
+def _pages_col(win):
+    return getattr(win, '_seiten_col', None)
+
+
+def _update_count_label(win):
+    try:
+        rows = win.table.rowCount()
+        items = getattr(win, 'items', []) or []
+        total = checked = n_checked = 0
+        for r in range(min(rows, len(items))):
+            n = getattr(win, '_row_pages', {}).get(r) or 0
+            total += n
+            it = win.table.item(r, 0)
+            if it is not None and it.checkState() == Qt.Checked:
+                checked += n
+                n_checked += 1
+        base = getattr(win, '_count_base', None) or win.lbl_count.text().split('  ·  ')[0]
+        win._count_base = base
+        txt = base + '  ·  ' + _('{n} Seiten gesamt').format(n=total)
+        if n_checked:
+            txt += ', ' + _('davon {n} markiert').format(n=checked)
+        win.lbl_count.setText(txt)
+    except Exception:
+        pass
+
+
+_refresh_table_32 = MainWindow.refresh_table
+
+
+def _refresh_table_33(self, *args, **kwargs):
+    res = _refresh_table_32(self, *args, **kwargs)
+    col = _pages_col(self)
+    if col is None or getattr(self, '_ppm_table_dirty', False):
+        return res
+    try:
+        self._count_base = self.lbl_count.text()
+        self._row_pages = {}
+        printed = self.state.get('printed', {})
+        items = getattr(self, 'items', []) or []
+        self.table.blockSignals(True)
+        for r in range(self.table.rowCount()):
+            a = items[r] if r < len(items) else {}
+            n = _pages_of(self, a)
+            self._row_pages[r] = n or 0
+            it = QTableWidgetItem('' if n is None else str(n))
+            it.setTextAlignment(Qt.AlignCenter)
+            it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+            if n is None and a.get('kind') != 'mail':
+                it.setText('?')
+                it.setToolTip(_('Seitenzahl noch unbekannt – „E-Mails jetzt abrufen“ ermittelt sie.'))
+            if a.get('key') in printed:
+                it.setForeground(Qt.gray)
+            self.table.setItem(r, col, it)
+        self.table.blockSignals(False)
+        _update_count_label(self)
+    except Exception:
+        self.table.blockSignals(False)
+        traceback.print_exc()
+    return res
+
+
+MainWindow.refresh_table = _refresh_table_33
+
+_save_settings_32 = MainWindow.save_settings
+
+
+def _save_settings_33(self, *args, **kwargs):
+    try:
+        self.settings['header_cols'] = self.table.columnCount()
+    except Exception:
+        pass
+    return _save_settings_32(self, *args, **kwargs)
+
+
+MainWindow.save_settings = _save_settings_33
+
+
+def _table_frame_style(win):
+    dark = _is_dark_now()
+    border = '#4a4d52' if dark else '#c8cdd3'
+    try:
+        win.table.setStyleSheet(f'QTableWidget {{ border: 1px solid {border}; }}')
+    except Exception:
+        pass
+
+
+_restyle_32 = _restyle
+
+
+def _restyle(win):
+    _restyle_32(win)
+    _table_frame_style(win)
+
+
+_init_33_orig = MainWindow.__init__
+
+
+def _init_33(self, *args, **kwargs):
+    _init_33_orig(self, *args, **kwargs)
+    t = self.table
+    hh = t.horizontalHeader()
+    # Spalte „Seiten“
+    try:
+        col = t.columnCount()
+        t.setColumnCount(col + 1)
+        t.setHorizontalHeaderItem(col, QTableWidgetItem(_('Seiten')))
+        self._seiten_col = col
+        hh.setSectionResizeMode(col, QHeaderView.Interactive)
+        state = self.settings.get('header_state')
+        if state and int(self.settings.get('header_cols') or 0) == t.columnCount():
+            hh.restoreState(QByteArray.fromBase64(state.encode('ascii')))
+            hh.setSectionsMovable(True)
+            hh.setFirstSectionMovable(False)
+        else:
+            # neu: direkt hinter „Anhänge“ (Spalte 5) einordnen, Breiten anpassen
+            hh.moveSection(hh.visualIndex(col), hh.visualIndex(5) + 1)
+            t.setColumnWidth(col, _W_PAGES)
+            t.setColumnWidth(8, _W_PRINTED)
+        _refresh_table_33(self)
+    except Exception:
+        traceback.print_exc()
+    # Klick auf die Zeile setzt/entfernt das Häkchen
+    try:
+        self._press_state = None
+
+        def pressed(index):
+            it = t.item(index.row(), 0)
+            mods = QApplication.keyboardModifiers()
+            if it is None or mods & (Qt.ControlModifier | Qt.ShiftModifier):
+                self._press_state = None
+            else:
+                self._press_state = (index.row(), it.checkState())
+
+        def clicked(index):
+            ps, self._press_state = self._press_state, None
+            if ps is None or ps[0] != index.row():
+                return
+            it = t.item(index.row(), 0)
+            if it is not None and it.checkState() == ps[1]:
+                it.setCheckState(Qt.Unchecked if ps[1] == Qt.Checked else Qt.Checked)
+
+        t.pressed.connect(pressed)
+        t.clicked.connect(clicked)
+        t.itemChanged.connect(lambda item: _update_count_label(self) if item.column() == 0 else None)
+    except Exception:
+        traceback.print_exc()
+    _table_frame_style(self)
+
+
+MainWindow.__init__ = _init_33
+
+
+# ---------------------------------------------------------------------------
+# Bilder im E-Mail-Text zuverlässig als Anhang übernehmen
+#  * auch Bilder, die als data:-Bild direkt im HTML stecken (z. B. Webmail)
+#  * Erkennung „Foto statt Logo“ über die Bildgröße in Pixeln, nicht nur Dateigröße
+#  * auch in E-Mails, die zusätzlich echte Anhänge haben
+#  * E-Mails an sich selbst werden nicht mehr ausgefiltert
+# ---------------------------------------------------------------------------
+
+import re as _re33
+from PySide6.QtCore import QBuffer as _QBuffer, QIODevice as _QIODevice
+
+_DATA_IMG_RE = _re33.compile(rb'data:image/(png|jpe?g);base64,([A-Za-z0-9+/=\s]+)', _re33.I)
+_HTML_BIG = 20000          # HTML-Teile ab dieser Größe können eingebettete Bilder enthalten
+_PIC_MIN_SIDE = 150        # kleinere Seite in Pixeln, ab der ein Bild als Foto gilt
+_PIC_MIN_BYTES = 4000
+
+
+def _img_dims(data):
+    try:
+        ba = QByteArray(data)
+        buf = _QBuffer(ba)
+        buf.open(_QIODevice.ReadOnly)
+        r = QImageReader(buf)
+        sz = r.size()
+        buf.close()
+        if sz.isValid():
+            return sz.width(), sz.height()
+    except Exception:
+        pass
+    return None, None
+
+
+def _is_picture(a):
+    w, h = a.get('w'), a.get('h')
+    size = a.get('size') or 0
+    if w and h:
+        return min(w, h) >= _PIC_MIN_SIDE and size >= _PIC_MIN_BYTES
+    return size >= MIN_TEXT_IMAGE
+
+
+_mime_to_payload_33 = mime_to_payload
+
+
+def mime_to_payload(part, part_id='0'):
+    node = _mime_to_payload_33(part, part_id)
+    try:
+        if node.get('parts'):
+            return node
+        mime = (node.get('mimeType') or '').lower()
+        body = node.get('body') or {}
+        if mime.startswith('image/') and body.get('attachmentId'):
+            w, h = _img_dims(part.get_payload(decode=True) or b'')
+            if w:
+                node['w'], node['h'] = w, h
+        elif mime == 'text/html':
+            raw = part.get_payload(decode=True) or b''
+            found = []
+            for i, m in enumerate(_DATA_IMG_RE.finditer(raw)):
+                try:
+                    data = base64.b64decode(_re33.sub(rb'\s+', b'', m.group(2)))
+                except Exception:
+                    continue
+                w, h = _img_dims(data)
+                found.append({'i': i, 'mime': 'image/png' if m.group(1).lower() == b'png' else 'image/jpeg',
+                              'size': len(data), 'w': w, 'h': h})
+            if found:
+                node['data_images'] = found
+    except Exception:
+        traceback.print_exc()
+    return node
+
+
+_extract_attachments_33 = extract_attachments
+
+
+def extract_attachments(msg):
+    atts = _extract_attachments_33(msg)
+    try:
+        nodes = {p.get('partId'): p for p in walk_parts(msg.get('payload') or {})}
+        for a in atts:
+            n = nodes.get(a.get('att_id'))
+            if n is not None and n.get('w'):
+                a['w'], a['h'] = n['w'], n['h']
+        if atts:
+            base = dict(atts[0])
+        else:
+            base = None
+        sender_raw = header(msg, 'From')
+        name, addr = parseaddr(sender_raw)
+        for pid, n in nodes.items():
+            for d in n.get('data_images') or []:
+                ext = 'png' if d['mime'] == 'image/png' else 'jpg'
+                fname = f'bild_{pid}_{d["i"] + 1}.{ext}'
+                try:
+                    ts = int(msg.get('internalDate', '0')) / 1000.0
+                except ValueError:
+                    ts = 0
+                if not ts:
+                    try:
+                        ts = parsedate_to_datetime(header(msg, 'Date')).timestamp()
+                    except Exception:
+                        ts = 0
+                atts.append({
+                    'key': f"{msg['id']}:{pid}#img{d['i']}:{fname}",
+                    'msg_id': msg['id'], 'thread_id': msg.get('threadId'),
+                    'att_id': f'{pid}#img{d["i"]}', 'inline_data': None,
+                    'filename': fname, 'type': 'PNG' if ext == 'png' else 'JPEG',
+                    'size': d['size'], 'w': d['w'], 'h': d['h'], 'inline': True, 'pages': 1,
+                    'sender_name': name or addr, 'sender_addr': addr,
+                    'subject': header(msg, 'Subject') or '(kein Betreff)', 'ts': ts,
+                    'to': header(msg, 'To'), 'cc': header(msg, 'Cc'), 'date': header(msg, 'Date'),
+                })
+    except Exception:
+        traceback.print_exc()
+    return atts
+
+
+def _data_image_from_message(m, att_id):
+    pid, _sep, idx = att_id.partition('#img')
+    idx = int(idx or 0)
+    for p in walk_parts(m.get('payload') or {}):
+        if p.get('partId') == pid:
+            data = (p.get('body') or {}).get('data')
+            if not data:
+                break
+            html = base64.urlsafe_b64decode(data.encode('ascii'))
+            for i, mm in enumerate(_DATA_IMG_RE.finditer(html)):
+                if i == idx:
+                    return base64.b64decode(_re33.sub(rb'\s+', b'', mm.group(2)))
+    raise RuntimeError(_('E-Mail nicht mehr auf dem Server gefunden.'))
+
+
+_multi_download_33 = MultiBackend.download_attachment
+
+
+def _multi_download(self, mid, att_id, *args, **kwargs):
+    if isinstance(att_id, str) and '#img' in att_id:
+        b, raw = self._route(mid)
+        if b is not self.primary and not b.connected:
+            b.login(False)
+        return _data_image_from_message(b.get_message(raw), att_id)
+    return _multi_download_33(self, mid, att_id, *args, **kwargs)
+
+
+MultiBackend.download_attachment = _multi_download
+
+
+# IMAP: auch E-Mails mit großem HTML-Teil lesen (eingebettete data:-Bilder)
+_HTML_BS_RE = _re33.compile(r'\("text" "html" (?:\([^)]*\)|nil) (?:nil|"[^"]*") (?:nil|"[^"]*") (?:nil|"[^"]*") (\d+)')
+
+
+def _imap_get_messages_33(self, ids, progress=None):
+    import re
+    results = {}
+    uid_map = {self._uid(m): m for m in ids}
+    uids = list(uid_map)
+    wanted = []
+    for i in range(0, len(uids), 100):
+        chunk = uids[i:i + 100]
+        typ, data = self._cmd(lambda c: c.uid, 'FETCH', ','.join(chunk), '(UID BODYSTRUCTURE)')
+        records = []
+        for item in data or []:
+            piece = (item[0] + b' ' + item[1]) if isinstance(item, tuple) else (item or b'')
+            if re.match(rb'\d+ \(', piece) or not records:
+                records.append(piece)
+            else:
+                records[-1] += piece
+        for rec in records:
+            txt = rec.decode('utf-8', 'replace')
+            m = re.search(r'UID (\d+)', txt)
+            if not m:
+                continue
+            uid = m.group(1)
+            mid = uid_map.get(uid, self._mid(uid))
+            low = txt.lower()
+            big_html = any(int(s) >= _HTML_BIG for s in _HTML_BS_RE.findall(low))
+            if big_html or any(k in low for k in INTERESTING_BS):
+                wanted.append(uid)
+            else:
+                results[mid] = {'id': mid, 'payload': {'headers': []}}
+    for n, uid in enumerate(wanted, 1):
+        mid = uid_map.get(uid, self._mid(uid))
+        try:
+            results[mid] = self.get_message(mid)
+        except Exception:
+            traceback.print_exc()
+        if progress:
+            progress(n, len(wanted))
+    try:
+        if isinstance(self._cache, dict):
+            self._cache.clear()
+    except Exception:
+        pass
+    return results
+
+
+ImapMail.get_messages = _imap_get_messages_33
+
+
+# Liste aufbauen: Fotos aus dem Text immer übernehmen, Logos weglassen
+def _load_cached_items_33(self):
+    days = self.sp_days.value()
+    cutoff = time.time() - days * 86400
+    items = []
+    with_header = self.cb_header.isChecked()
+    for mid, atts in self.state['messages'].items():
+        real = [a for a in atts if not a.get('inline') or a['type'] == 'PDF']
+        pics = [a for a in atts if a.get('inline') and a['type'] != 'PDF' and _is_picture(a)]
+        if real or not atts:
+            cand = list(real) + [dict(a, from_text=True, count=len(pics)) for a in pics]
+            # übrige eingebettete Bilder (Logos) bleiben drin, werden aber per Kästchen ausgeblendet
+            cand += [a for a in atts if a not in real and a not in pics]
+        else:
+            if not pics:
+                continue
+            if with_header:
+                a0 = pics[0]
+                cand = [dict(a0, key=f'{mid}:mail', kind='mail', type='E-Mail',
+                             filename=_('Ganze E-Mail mit Kopffeld ({n} Bilder)').format(n=len(pics)),
+                             size=sum(x.get('size') or 0 for x in pics), count=len(pics),
+                             att_id=None, inline=False)]
+            else:
+                cand = [dict(a, from_text=True, count=len(pics)) for a in pics]
+        for a in cand:
+            if a['ts'] >= cutoff and a['key'] not in self.state['hidden']:
+                items.append(a)
+    items.sort(key=lambda a: a['ts'], reverse=True)
+    self.all_items = items
+    self.refresh_table()
+
+
+MainWindow.load_cached_items = _load_cached_items_33
+
+
+# E-Mails an sich selbst nicht mehr ausfiltern (z. B. Fotos vom Handy an die eigene Adresse)
+MultiBackend._hide_email = False
+_multi_email_prop = MultiBackend.email
+
+
+def _multi_email(self):
+    if getattr(self, '_hide_email', False):
+        return ''
+    return _multi_email_prop.fget(self)
+
+
+MultiBackend.email = property(_multi_email)
+_on_refresh_32 = MainWindow.on_refresh
+
+
+def _on_refresh_33(self, *args, **kwargs):
+    g = getattr(self, 'gmail', None)
+    multi = isinstance(g, MultiBackend)
+    if multi:
+        g._hide_email = True
+    try:
+        return _on_refresh_32(self, *args, **kwargs)
+    finally:
+        if multi:
+            g._hide_email = False
+
+
+MainWindow.on_refresh = _on_refresh_33
 
 
 if __name__ == "__main__":

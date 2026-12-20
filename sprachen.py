@@ -4533,3 +4533,556 @@ LEGAL = {
 
 def legal(code=None):
     return LEGAL.get(code or _current) or LEGAL["en"]
+
+
+# ---------------------------------------------------------------------------
+# Bedienungsanleitung ab Version 3.3
+# ---------------------------------------------------------------------------
+MANUAL.update({
+    'de': [
+        ('1. E-Mail-Konten einrichten', [
+            'Beim ersten Start öffnet sich die Kontoeinrichtung. Später: Knopf „E-Mail-Konten …“ oben rechts oder Menü Datei.',
+            'Bis zu drei Postfächer lassen sich verknüpfen (Hauptkonto, Konto 2 und Konto 3). Die Anhänge aller Konten erscheinen gemeinsam in einer Liste.',
+            'Anbieter wählen (an der E-Mail-Adresse wird er meist automatisch erkannt), Adresse und Passwort eintragen, dann „Verbindung prüfen und speichern“.',
+            'Gmail: Sie brauchen ein App-Passwort. Google-Konto → Sicherheit → 2-Schritt-Bestätigung einschalten → App-Passwörter → 16-stelliges Passwort kopieren.',
+            'GMX und WEB.DE: vorher im Webmail unter Einstellungen → POP3/IMAP den IMAP-Zugriff erlauben.',
+            'Outlook.com, Hotmail, Live und Microsoft 365: Anbieter „Microsoft“ wählen. Die Anmeldung läuft im Browser bei Microsoft, im Programm wird kein Passwort gespeichert. Bei Firmenkonten muss die IT je nach Einstellung einmalig zustimmen.',
+        ]),
+        ('2. Anhänge abrufen', [
+            'Das Programm sucht E-Mails mit PDF-, JPEG- und PNG-Anhängen und zeigt sie in der Liste.',
+            'Bilder, die direkt im Text einer E-Mail stehen und nicht als Anhang geschickt wurden, werden automatisch in einen Anhang umgewandelt. Sie erscheinen in der Liste mit dem Zusatz „(Bild im Text)“ und lassen sich wie jeder andere Anhang drucken. Sehr kleine Bilder wie Logos und Symbole werden dabei übergangen.',
+            '„Automatisch abrufen alle … Sek.“ hält die Liste aktuell. „E-Mails jetzt abrufen“ sucht sofort.',
+            'Oben stellen Sie Zeitraum und Dateitypen ein. Das Suchfeld filtert nach Absender, Betreff oder Dateiname.',
+            'Die Spalte „Konto“ zeigt, aus welchem Postfach ein Anhang stammt. Spalten lassen sich mit der Maus verschieben, die Reihenfolge bleibt gespeichert.',
+        ]),
+        ('3. Drucken', [
+            'Zum Markieren genügt ein Klick auf die Zeile, Sie müssen nicht genau ins Kästchen treffen. Ein zweiter Klick hebt die Markierung wieder auf. „Alle auswählen“ markiert alle Einträge.',
+            'Drucker, Kopien und Schwarzweiß oder Farbe wählen, dann „Markierte drucken“.',
+            'Jeder Anhang wird als eigener Druckauftrag mit allen Seiten gedruckt. Seiten im Querformat werden automatisch passend gedreht.',
+            '„Beidseitig drucken“: ausgeschaltet (Standard) kommt jede Seite auf ein eigenes Blatt, eingeschaltet werden Vorder- und Rückseite bedruckt, wenn der Drucker das kann.',
+            'Gedruckte Einträge werden grau und bekommen in der Spalte „Gedruckt“ Datum und Uhrzeit.',
+            '„Druckdialog anzeigen“ öffnet vor dem Druck das Windows-Druckfenster, z. B. für das Papierfach.',
+        ]),
+        ('4. Weitere Funktionen', [
+            'Doppelklick öffnet die Datei in der Vorschau.',
+            'Rechtsklick: Speichern unter, als gedruckt markieren, aus Liste entfernen.',
+            'Entf-Taste oder „Markierte löschen“ entfernt Einträge nur aus der Liste, nicht aus dem Postfach.',
+            '„Kopffeld mitdrucken“: E-Mails, deren Bilder im Text stehen, werden als ganzes Dokument mit Absender, Datum und Betreff gedruckt.',
+        ]),
+        ('5. Einstellungen', [
+            'Menü Einstellungen: Sprache, helles oder dunkles Design, Schriftgröße.',
+            '„Mit Windows starten“ startet das Programm automatisch, auf Wunsch unsichtbar im Infobereich neben der Uhr.',
+            'Mit „Hinweis bei neuen Anhängen“ meldet sich das Programm, sobald neue Anhänge eingehen.',
+            'Im Infobereich oder minimiert läuft das Programm besonders sparsam und gibt Arbeitsspeicher an Windows zurück.',
+        ]),
+        ('6. Updates', [
+            'Menü ? → „Nach Updates suchen …“ prüft, ob es eine neue Version gibt. Zusätzlich sucht das Programm einmal am Tag selbst (abschaltbar über „Automatisch nach Updates suchen“).',
+            'Bei einer neuen Version auf „Installieren“ klicken. Das Programm lädt das Update, beendet sich kurz und startet aktualisiert neu. Einstellungen, Konten und Lizenz bleiben erhalten.',
+        ]),
+        ('7. Lizenz', [
+            'Sie können das Programm 3 Tage kostenlos testen.',
+            'Der Lizenzstatus steht unten rechts in der Fußzeile. Über „Lizenz eingeben / kaufen …“ oder Menü Lizenz fügen Sie den Lizenzschlüssel ein und klicken auf „Aktivieren“.',
+        ]),
+        ('8. Datenschutz', [
+            'Das Programm liest Ihre Postfächer nur. Es löscht, verschiebt oder markiert nichts.',
+            'Passwörter und Microsoft-Anmeldungen werden verschlüsselt nur auf Ihrem PC gespeichert. Es werden keine Daten an den Hersteller gesendet. Die Update-Prüfung fragt nur die aktuelle Versionsnummer ab.',
+        ]),
+        ('9. Probleme lösen', [
+            '„Anmeldung abgelehnt“: App-Passwort verwenden bzw. IMAP beim Anbieter freischalten.',
+            'Microsoft-Firmenkonto mit Hinweis auf eine Freigabe: den angezeigten Link an Ihre IT weitergeben.',
+            'Ein Konto meldet einen Fehler: Der Hinweis steht in der Fußzeile und unter „E-Mail-Konten …“. Die übrigen Konten laufen weiter.',
+            'Kein Drucker in der Liste: Drucker zuerst in Windows einrichten und das Programm neu starten.',
+            'Weitere Hilfe: Menü ? → Support kontaktieren.',
+        ]),
+    ],
+    'en': [
+        ('1. Setting up email accounts', [
+            'The account setup opens on first start. Later: the “Email accounts …” button at the top right or the File menu.',
+            'Up to three mailboxes can be linked (main account, account 2 and account 3). Attachments from all accounts appear together in one list.',
+            'Choose your provider (usually detected automatically from the email address), enter address and password, then click “Test connection and save”.',
+            'Gmail: you need an app password. Google Account → Security → turn on 2-Step Verification → App passwords → copy the 16-character password.',
+            'GMX and WEB.DE: first allow IMAP access in webmail under Settings → POP3/IMAP.',
+            'Outlook.com, Hotmail, Live and Microsoft 365: choose the “Microsoft” provider. You sign in to Microsoft in your browser; no password is stored in the program. For work accounts, your IT may need to approve once.',
+        ]),
+        ('2. Fetching attachments', [
+            'The program searches for emails with PDF, JPEG and PNG attachments and shows them in the list.',
+            'Pictures placed directly in the text of an email instead of being attached are automatically turned into attachments. They appear in the list marked “(image in text)” and can be printed like any other attachment. Very small pictures such as logos and icons are skipped.',
+            '“Check automatically every … s” keeps the list up to date. “Check emails now” searches immediately.',
+            'At the top you set the time range and file types. The search box filters by sender, subject or file name.',
+            'The “Account” column shows which mailbox an attachment came from. Columns can be rearranged by dragging; the order is remembered.',
+        ]),
+        ('3. Printing', [
+            'To check an attachment, just click its row – you don’t have to hit the checkbox exactly. Click again to uncheck it. “Select all” checks every entry.',
+            'Choose printer, copies and black & white or colour, then click “Print checked”.',
+            'Each attachment is printed as its own print job with all pages. Landscape pages are rotated automatically.',
+            '“Double-sided”: off (default) prints every page on its own sheet; on prints both sides if the printer supports it.',
+            'Printed entries turn grey and show date and time in the “Printed” column.',
+            '“Show print dialog” opens the Windows print window before printing, e.g. to choose the paper tray.',
+        ]),
+        ('4. More features', [
+            'Double-click opens the file in the preview.',
+            'Right-click: save as, mark as printed, remove from list.',
+            'The Delete key or “Delete checked” only removes entries from the list, not from the mailbox.',
+            '“Print email header”: emails whose images are in the text are printed as a whole document with sender, date and subject.',
+        ]),
+        ('5. Settings', [
+            'Settings menu: language, light or dark theme, font size.',
+            '“Start with Windows” starts the program automatically, optionally hidden in the notification area next to the clock.',
+            'With “Notify about new attachments” the program tells you as soon as new attachments arrive.',
+            'In the notification area or minimised, the program runs especially lightly and returns memory to Windows.',
+        ]),
+        ('6. Updates', [
+            'Menu ? → “Check for updates …” checks whether a new version is available. The program also checks once a day on its own (can be turned off with “Check for updates automatically”).',
+            'When a new version is available, click “Install”. The program downloads the update, closes briefly and restarts updated. Settings, accounts and licence are kept.',
+        ]),
+        ('7. Licence', [
+            'You can try the program free for 3 days.',
+            'The licence status is shown at the bottom right of the status bar. Use “Enter / buy licence …” or the Licence menu to paste your licence key and click “Activate”.',
+        ]),
+        ('8. Privacy', [
+            'The program only reads your mailboxes. It never deletes, moves or flags anything.',
+            'Passwords and Microsoft sign-ins are stored encrypted on your PC only. No data is sent to the manufacturer. The update check only asks for the current version number.',
+        ]),
+        ('9. Troubleshooting', [
+            '“Login rejected”: use an app password or enable IMAP with your provider.',
+            'Microsoft work account asking for approval: give the displayed link to your IT.',
+            'An account reports an error: the message appears in the status bar and under “Email accounts …”. The other accounts keep working.',
+            'No printer in the list: set up the printer in Windows first and restart the program.',
+            'More help: menu ? → Contact support.',
+        ]),
+    ],
+})
+MANUAL.update({
+    'fr': [
+        ('1. Configurer les comptes e-mail', [
+            'La configuration du compte s’ouvre au premier démarrage. Ensuite : bouton « Comptes e-mail … » en haut à droite ou menu Fichier.',
+            'Jusqu’à trois boîtes aux lettres peuvent être reliées (compte principal, compte 2 et compte 3). Les pièces jointes de tous les comptes apparaissent dans une seule liste.',
+            'Choisissez le fournisseur (généralement reconnu automatiquement d’après l’adresse), saisissez l’adresse et le mot de passe, puis « Tester la connexion et enregistrer ».',
+            'Gmail : un mot de passe d’application est nécessaire. Compte Google → Sécurité → activer la validation en deux étapes → Mots de passe des applications.',
+            'Outlook.com, Hotmail, Live et Microsoft 365 : choisissez le fournisseur « Microsoft ». La connexion se fait dans le navigateur chez Microsoft, aucun mot de passe n’est enregistré dans le programme. Pour les comptes professionnels, votre service informatique doit parfois donner son accord une fois.',
+        ]),
+        ('2. Relever les pièces jointes', [
+            'Le programme cherche les e-mails avec des pièces jointes PDF, JPEG et PNG et les affiche dans la liste.',
+            'Les images placées directement dans le texte d’un e-mail, et non jointes, sont automatiquement transformées en pièce jointe. Elles apparaissent avec la mention « (image dans le texte) » et s’impriment comme toute autre pièce jointe. Les très petites images comme les logos sont ignorées.',
+            '« Relever automatiquement toutes les … s » garde la liste à jour. « Relever les e-mails » cherche immédiatement.',
+            'En haut, vous réglez la période et les types de fichiers. Le champ de recherche filtre par expéditeur, objet ou nom de fichier.',
+            'La colonne « Compte » indique de quelle boîte vient une pièce jointe. Les colonnes se déplacent à la souris, l’ordre est conservé.',
+        ]),
+        ('3. Imprimer', [
+            'Pour sélectionner une pièce jointe, il suffit de cliquer sur sa ligne, inutile de viser la case. Un second clic annule la sélection. « Tout sélectionner » coche toutes les entrées.',
+            'Choisissez l’imprimante, le nombre de copies et noir et blanc ou couleur, puis « Imprimer la sélection ».',
+            'Chaque pièce jointe est imprimée comme une tâche séparée avec toutes ses pages. Les pages au format paysage sont tournées automatiquement.',
+            '« Recto verso » : désactivé (par défaut), chaque page est imprimée sur une feuille ; activé, recto et verso sont imprimés si l’imprimante le permet.',
+            'Les entrées imprimées deviennent grises et reçoivent la date et l’heure dans la colonne « Imprimé ».',
+            '« Afficher la boîte d’impression » ouvre la fenêtre d’impression de Windows avant l’impression, par ex. pour le bac à papier.',
+        ]),
+        ('4. Autres fonctions', [
+            'Un double-clic ouvre le fichier dans l’aperçu.',
+            'Clic droit : enregistrer sous, marquer comme imprimé, retirer de la liste.',
+            'La touche Suppr ou « Supprimer la sélection » retire les entrées de la liste seulement, pas de la boîte aux lettres.',
+            '« Imprimer l’en-tête » : les e-mails dont les images sont dans le texte sont imprimés en entier avec expéditeur, date et objet.',
+        ]),
+        ('5. Paramètres', [
+            'Menu Paramètres : langue, thème clair ou sombre, taille de police.',
+            '« Démarrer avec Windows » lance le programme automatiquement, si souhaité invisible dans la zone de notification.',
+            'Réduit ou dans la zone de notification, le programme fonctionne de façon très économe.',
+        ]),
+        ('6. Mises à jour', [
+            'Menu ? → « Rechercher des mises à jour … » vérifie s’il existe une nouvelle version. Le programme vérifie aussi une fois par jour (désactivable).',
+            'Pour une nouvelle version, cliquez sur « Installer ». Le programme télécharge la mise à jour, se ferme brièvement et redémarre. Paramètres, comptes et licence sont conservés.',
+        ]),
+        ('7. Licence', [
+            'Vous pouvez tester le programme gratuitement pendant 3 jours.',
+            'L’état de la licence figure en bas à droite. Via le lien de licence ou le menu Licence, collez la clé et cliquez sur « Activer ».',
+        ]),
+        ('8. Protection des données', [
+            'Le programme lit seulement vos boîtes aux lettres. Il ne supprime, ne déplace et ne marque rien.',
+            'Les mots de passe et connexions Microsoft sont enregistrés chiffrés uniquement sur votre PC. Aucune donnée n’est envoyée au fabricant. La recherche de mises à jour ne demande que le numéro de version.',
+        ]),
+        ('9. Résoudre les problèmes', [
+            '« Connexion refusée » : utilisez un mot de passe d’application ou activez IMAP chez votre fournisseur.',
+            'Compte professionnel Microsoft demandant une autorisation : transmettez le lien affiché à votre service informatique.',
+            'Un compte signale une erreur : le message apparaît dans la barre d’état et sous « Comptes e-mail … ». Les autres comptes continuent de fonctionner.',
+            'Aucune imprimante dans la liste : installez d’abord l’imprimante dans Windows puis redémarrez le programme.',
+            'Autre aide : menu ? → Contacter le support.',
+        ]),
+    ],
+    'es': [
+        ('1. Configurar las cuentas de correo', [
+            'Al iniciar por primera vez se abre la configuración de la cuenta. Después: botón «Cuentas de correo …» arriba a la derecha o menú Archivo.',
+            'Se pueden vincular hasta tres buzones (cuenta principal, cuenta 2 y cuenta 3). Los adjuntos de todas las cuentas aparecen juntos en una lista.',
+            'Elija el proveedor (normalmente se detecta por la dirección), introduzca dirección y contraseña y pulse «Probar conexión y guardar».',
+            'Gmail: necesita una contraseña de aplicación. Cuenta de Google → Seguridad → activar la verificación en dos pasos → Contraseñas de aplicaciones.',
+            'Outlook.com, Hotmail, Live y Microsoft 365: elija el proveedor «Microsoft». El inicio de sesión se hace en el navegador con Microsoft; el programa no guarda ninguna contraseña. En cuentas de empresa, su departamento de TI puede tener que aprobarlo una vez.',
+        ]),
+        ('2. Obtener adjuntos', [
+            'El programa busca correos con adjuntos PDF, JPEG y PNG y los muestra en la lista.',
+            'Las imágenes que están directamente en el texto de un correo, y no como adjunto, se convierten automáticamente en un adjunto. Aparecen con la indicación «(imagen en el texto)» y se imprimen como cualquier otro adjunto. Las imágenes muy pequeñas, como logotipos, se omiten.',
+            '«Comprobar automáticamente cada … s» mantiene la lista al día. «Comprobar correo ahora» busca de inmediato.',
+            'Arriba se ajustan el periodo y los tipos de archivo. El campo de búsqueda filtra por remitente, asunto o nombre de archivo.',
+            'La columna «Cuenta» indica de qué buzón procede un adjunto. Las columnas se pueden mover con el ratón; el orden se guarda.',
+        ]),
+        ('3. Imprimir', [
+            'Para marcar un adjunto basta con hacer clic en su fila, no hace falta acertar en la casilla. Otro clic lo desmarca. «Seleccionar todo» marca todas las entradas.',
+            'Elija impresora, copias y blanco y negro o color, y pulse «Imprimir marcados».',
+            'Cada adjunto se imprime como un trabajo independiente con todas sus páginas. Las páginas apaisadas se giran automáticamente.',
+            '«Doble cara»: desactivado (predeterminado), cada página va en una hoja; activado, se imprimen ambas caras si la impresora lo permite.',
+            'Las entradas impresas se vuelven grises y muestran fecha y hora en la columna «Impreso».',
+            '«Mostrar diálogo de impresión» abre la ventana de impresión de Windows antes de imprimir, p. ej. para elegir la bandeja.',
+        ]),
+        ('4. Otras funciones', [
+            'Doble clic abre el archivo en la vista previa.',
+            'Clic derecho: guardar como, marcar como impreso, quitar de la lista.',
+            'La tecla Supr o «Eliminar marcados» quita entradas solo de la lista, no del buzón.',
+            '«Imprimir encabezado»: los correos con imágenes en el texto se imprimen completos con remitente, fecha y asunto.',
+        ]),
+        ('5. Ajustes', [
+            'Menú Ajustes: idioma, tema claro u oscuro, tamaño de letra.',
+            '«Iniciar con Windows» abre el programa automáticamente, si se desea oculto en el área de notificación.',
+            'Minimizado o en el área de notificación, el programa consume muy pocos recursos.',
+        ]),
+        ('6. Actualizaciones', [
+            'Menú ? → «Buscar actualizaciones …» comprueba si hay una versión nueva. Además, el programa lo comprueba una vez al día (se puede desactivar).',
+            'Si hay una versión nueva, pulse «Instalar». El programa descarga la actualización, se cierra un momento y se reinicia. Ajustes, cuentas y licencia se conservan.',
+        ]),
+        ('7. Licencia', [
+            'Puede probar el programa gratis durante 3 días.',
+            'El estado de la licencia aparece abajo a la derecha. Con el enlace de licencia o el menú Licencia, pegue la clave y pulse «Activar».',
+        ]),
+        ('8. Privacidad', [
+            'El programa solo lee sus buzones. No borra, mueve ni marca nada.',
+            'Las contraseñas y los inicios de sesión de Microsoft se guardan cifrados solo en su PC. No se envía ningún dato al fabricante. La búsqueda de actualizaciones solo consulta el número de versión.',
+        ]),
+        ('9. Solución de problemas', [
+            '«Inicio de sesión rechazado»: use una contraseña de aplicación o active IMAP en su proveedor.',
+            'Cuenta de empresa de Microsoft que pide aprobación: entregue el enlace mostrado a su departamento de TI.',
+            'Una cuenta muestra un error: el aviso aparece en la barra de estado y en «Cuentas de correo …». Las demás cuentas siguen funcionando.',
+            'No aparece ninguna impresora: configúrela primero en Windows y reinicie el programa.',
+            'Más ayuda: menú ? → Contactar con soporte.',
+        ]),
+    ],
+    'it': [
+        ('1. Configurare gli account e-mail', [
+            'Al primo avvio si apre la configurazione dell’account. In seguito: pulsante «Account e-mail …» in alto a destra o menu File.',
+            'Si possono collegare fino a tre caselle (account principale, account 2 e account 3). Gli allegati di tutti gli account compaiono insieme in un’unica lista.',
+            'Scegliete il provider (di solito riconosciuto dall’indirizzo), inserite indirizzo e password e cliccate «Verifica connessione e salva».',
+            'Gmail: serve una password per le app. Account Google → Sicurezza → attivare la verifica in due passaggi → Password per le app.',
+            'Outlook.com, Hotmail, Live e Microsoft 365: scegliete il provider «Microsoft». L’accesso avviene nel browser presso Microsoft; il programma non salva alcuna password. Per gli account aziendali l’IT potrebbe dover approvare una volta.',
+        ]),
+        ('2. Scaricare gli allegati', [
+            'Il programma cerca le e-mail con allegati PDF, JPEG e PNG e le mostra nella lista.',
+            'Le immagini inserite direttamente nel testo di un’e-mail, e non allegate, vengono trasformate automaticamente in allegato. Compaiono con la dicitura «(immagine nel testo)» e si stampano come qualsiasi altro allegato. Le immagini molto piccole, come i loghi, vengono ignorate.',
+            '«Controlla automaticamente ogni … s» mantiene la lista aggiornata. «Controlla e-mail ora» cerca subito.',
+            'In alto impostate periodo e tipi di file. Il campo di ricerca filtra per mittente, oggetto o nome del file.',
+            'La colonna «Account» indica da quale casella proviene un allegato. Le colonne si spostano con il mouse e l’ordine viene salvato.',
+        ]),
+        ('3. Stampare', [
+            'Per selezionare un allegato basta cliccare sulla riga, non serve centrare la casella. Un secondo clic toglie la selezione. «Seleziona tutto» seleziona tutte le voci.',
+            'Scegliete stampante, copie e bianco e nero o colore, poi «Stampa selezionati».',
+            'Ogni allegato viene stampato come lavoro separato con tutte le pagine. Le pagine orizzontali vengono ruotate automaticamente.',
+            '«Fronte/retro»: disattivato (predefinito) ogni pagina su un foglio; attivato stampa su entrambi i lati, se la stampante lo supporta.',
+            'Le voci stampate diventano grigie e mostrano data e ora nella colonna «Stampato».',
+            '«Mostra finestra di stampa» apre la finestra di stampa di Windows prima di stampare, ad es. per il cassetto della carta.',
+        ]),
+        ('4. Altre funzioni', [
+            'Il doppio clic apre il file nell’anteprima.',
+            'Clic destro: salva con nome, segna come stampato, rimuovi dalla lista.',
+            'Il tasto Canc o «Elimina selezionati» toglie le voci solo dalla lista, non dalla casella.',
+            '«Stampa intestazione»: le e-mail con immagini nel testo vengono stampate intere con mittente, data e oggetto.',
+        ]),
+        ('5. Impostazioni', [
+            'Menu Impostazioni: lingua, tema chiaro o scuro, dimensione del carattere.',
+            '«Avvia con Windows» apre il programma automaticamente, se desiderato nascosto nell’area di notifica.',
+            'Ridotto a icona o nell’area di notifica, il programma usa pochissime risorse.',
+        ]),
+        ('6. Aggiornamenti', [
+            'Menu ? → «Cerca aggiornamenti …» verifica se c’è una nuova versione. Inoltre il programma controlla una volta al giorno (disattivabile).',
+            'Per una nuova versione cliccate «Installa». Il programma scarica l’aggiornamento, si chiude brevemente e si riavvia. Impostazioni, account e licenza restano invariati.',
+        ]),
+        ('7. Licenza', [
+            'Potete provare il programma gratuitamente per 3 giorni.',
+            'Lo stato della licenza è in basso a destra. Tramite il link della licenza o il menu Licenza incollate la chiave e cliccate «Attiva».',
+        ]),
+        ('8. Privacy', [
+            'Il programma legge soltanto le vostre caselle. Non elimina, sposta o contrassegna nulla.',
+            'Password e accessi Microsoft sono salvati cifrati solo sul vostro PC. Nessun dato viene inviato al produttore. La ricerca di aggiornamenti chiede solo il numero di versione.',
+        ]),
+        ('9. Risoluzione dei problemi', [
+            '«Accesso rifiutato»: usate una password per le app o attivate IMAP presso il provider.',
+            'Account aziendale Microsoft che chiede un’approvazione: inoltrate il link mostrato al vostro reparto IT.',
+            'Un account segnala un errore: il messaggio compare nella barra di stato e in «Account e-mail …». Gli altri account continuano a funzionare.',
+            'Nessuna stampante nella lista: configurate prima la stampante in Windows e riavviate il programma.',
+            'Altro aiuto: menu ? → Contatta il supporto.',
+        ]),
+    ],
+    'pt': [
+        ('1. Configurar as contas de e-mail', [
+            'No primeiro arranque abre-se a configuração da conta. Depois: botão «Contas de e-mail …» em cima à direita ou menu Ficheiro.',
+            'Podem ser ligadas até três caixas de correio (conta principal, conta 2 e conta 3). Os anexos de todas as contas aparecem juntos numa lista.',
+            'Escolha o fornecedor (normalmente reconhecido pelo endereço), introduza endereço e palavra-passe e clique em «Testar ligação e guardar».',
+            'Gmail: precisa de uma palavra-passe de aplicação. Conta Google → Segurança → ativar a verificação em dois passos → Palavras-passe de aplicações.',
+            'Outlook.com, Hotmail, Live e Microsoft 365: escolha o fornecedor «Microsoft». O início de sessão é feito no navegador junto da Microsoft; o programa não guarda nenhuma palavra-passe. Em contas empresariais, a equipa de TI pode ter de aprovar uma vez.',
+        ]),
+        ('2. Obter anexos', [
+            'O programa procura e-mails com anexos PDF, JPEG e PNG e mostra-os na lista.',
+            'As imagens colocadas diretamente no texto de um e-mail, e não anexadas, são automaticamente convertidas num anexo. Aparecem com a indicação «(imagem no texto)» e imprimem-se como qualquer outro anexo. Imagens muito pequenas, como logótipos, são ignoradas.',
+            '«Verificar automaticamente a cada … s» mantém a lista atualizada. «Verificar e-mails agora» procura de imediato.',
+            'Em cima define o período e os tipos de ficheiro. O campo de pesquisa filtra por remetente, assunto ou nome do ficheiro.',
+            'A coluna «Conta» mostra de que caixa vem cada anexo. As colunas podem ser movidas com o rato; a ordem é guardada.',
+        ]),
+        ('3. Imprimir', [
+            'Para assinalar um anexo basta clicar na linha, não é preciso acertar na caixa. Um segundo clique retira a marca. «Selecionar tudo» assinala todas as entradas.',
+            'Escolha impressora, cópias e preto e branco ou cor, e clique em «Imprimir assinalados».',
+            'Cada anexo é impresso como um trabalho separado com todas as páginas. As páginas em paisagem são rodadas automaticamente.',
+            '«Frente e verso»: desligado (predefinição), cada página numa folha; ligado, imprime dos dois lados se a impressora o suportar.',
+            'As entradas impressas ficam cinzentas e mostram data e hora na coluna «Impresso».',
+            '«Mostrar caixa de impressão» abre a janela de impressão do Windows antes de imprimir, p. ex. para o tabuleiro de papel.',
+        ]),
+        ('4. Outras funções', [
+            'Duplo clique abre o ficheiro na pré-visualização.',
+            'Clique direito: guardar como, marcar como impresso, remover da lista.',
+            'A tecla Delete ou «Eliminar assinalados» remove entradas apenas da lista, não da caixa de correio.',
+            '«Imprimir cabeçalho»: e-mails com imagens no texto são impressos por inteiro com remetente, data e assunto.',
+        ]),
+        ('5. Definições', [
+            'Menu Definições: idioma, tema claro ou escuro, tamanho da letra.',
+            '«Iniciar com o Windows» abre o programa automaticamente, se desejado oculto na área de notificação.',
+            'Minimizado ou na área de notificação, o programa usa muito poucos recursos.',
+        ]),
+        ('6. Atualizações', [
+            'Menu ? → «Procurar atualizações …» verifica se existe uma versão nova. O programa verifica também uma vez por dia (pode ser desativado).',
+            'Se houver uma versão nova, clique em «Instalar». O programa descarrega a atualização, fecha-se brevemente e reinicia. Definições, contas e licença mantêm-se.',
+        ]),
+        ('7. Licença', [
+            'Pode experimentar o programa gratuitamente durante 3 dias.',
+            'O estado da licença aparece em baixo à direita. Através da ligação da licença ou do menu Licença, cole a chave e clique em «Ativar».',
+        ]),
+        ('8. Privacidade', [
+            'O programa apenas lê as suas caixas de correio. Não apaga, move nem marca nada.',
+            'Palavras-passe e inícios de sessão da Microsoft são guardados cifrados apenas no seu PC. Não são enviados dados ao fabricante. A procura de atualizações só consulta o número da versão.',
+        ]),
+        ('9. Resolução de problemas', [
+            '«Início de sessão recusado»: use uma palavra-passe de aplicação ou ative o IMAP no fornecedor.',
+            'Conta empresarial Microsoft que pede aprovação: envie a ligação mostrada à sua equipa de TI.',
+            'Uma conta indica um erro: a mensagem aparece na barra de estado e em «Contas de e-mail …». As outras contas continuam a funcionar.',
+            'Nenhuma impressora na lista: configure primeiro a impressora no Windows e reinicie o programa.',
+            'Mais ajuda: menu ? → Contactar suporte.',
+        ]),
+    ],
+    'nl': [
+        ('1. E-mailaccounts instellen', [
+            'Bij de eerste start opent het instellen van het account. Later: knop „E-mailaccounts …” rechtsboven of menu Bestand.',
+            'Er kunnen tot drie mailboxen worden gekoppeld (hoofdaccount, account 2 en account 3). De bijlagen van alle accounts staan samen in één lijst.',
+            'Kies de provider (meestal automatisch herkend aan het adres), vul adres en wachtwoord in en klik op „Verbinding testen en opslaan”.',
+            'Gmail: u hebt een app-wachtwoord nodig. Google-account → Beveiliging → verificatie in twee stappen inschakelen → App-wachtwoorden.',
+            'Outlook.com, Hotmail, Live en Microsoft 365: kies de provider „Microsoft”. U meldt zich in de browser aan bij Microsoft; het programma slaat geen wachtwoord op. Bij zakelijke accounts moet de IT-afdeling soms eenmalig toestemming geven.',
+        ]),
+        ('2. Bijlagen ophalen', [
+            'Het programma zoekt e-mails met PDF-, JPEG- en PNG-bijlagen en toont ze in de lijst.',
+            'Afbeeldingen die direct in de tekst van een e-mail staan en niet als bijlage zijn verstuurd, worden automatisch omgezet in een bijlage. Ze staan in de lijst met „(afbeelding in tekst)” en kunnen worden afgedrukt zoals elke andere bijlage. Heel kleine afbeeldingen zoals logo’s worden overgeslagen.',
+            '„Automatisch ophalen elke … s” houdt de lijst actueel. „Nu e-mails ophalen” zoekt meteen.',
+            'Bovenaan stelt u periode en bestandstypen in. Het zoekveld filtert op afzender, onderwerp of bestandsnaam.',
+            'De kolom „Account” toont uit welke mailbox een bijlage komt. Kolommen kunt u met de muis verslepen; de volgorde blijft bewaard.',
+        ]),
+        ('3. Afdrukken', [
+            'Om een bijlage aan te vinken volstaat een klik op de regel; u hoeft het vakje niet precies te raken. Nog een klik haalt het vinkje weg. „Alles selecteren” vinkt alle regels aan.',
+            'Kies printer, aantal kopieën en zwart-wit of kleur, en klik op „Aangevinkte afdrukken”.',
+            'Elke bijlage wordt als aparte afdruktaak met alle pagina’s afgedrukt. Liggende pagina’s worden automatisch gedraaid.',
+            '„Dubbelzijdig”: uit (standaard) komt elke pagina op een eigen vel; aan worden voor- en achterkant bedrukt als de printer dat kan.',
+            'Afgedrukte regels worden grijs en krijgen datum en tijd in de kolom „Afgedrukt”.',
+            '„Afdrukvenster tonen” opent vóór het afdrukken het Windows-afdrukvenster, bijv. voor de papierlade.',
+        ]),
+        ('4. Overige functies', [
+            'Dubbelklikken opent het bestand in het voorbeeld.',
+            'Rechtsklikken: opslaan als, als afgedrukt markeren, uit lijst verwijderen.',
+            'De Delete-toets of „Aangevinkte verwijderen” haalt regels alleen uit de lijst, niet uit de mailbox.',
+            '„Kopregels mee afdrukken”: e-mails met afbeeldingen in de tekst worden als geheel afgedrukt met afzender, datum en onderwerp.',
+        ]),
+        ('5. Instellingen', [
+            'Menu Instellingen: taal, licht of donker thema, lettergrootte.',
+            '„Starten met Windows” start het programma automatisch, desgewenst onzichtbaar in het systeemvak.',
+            'Geminimaliseerd of in het systeemvak gebruikt het programma zeer weinig bronnen.',
+        ]),
+        ('6. Updates', [
+            'Menu ? → „Naar updates zoeken …” controleert of er een nieuwe versie is. Daarnaast controleert het programma dit eenmaal per dag (uit te schakelen).',
+            'Bij een nieuwe versie klikt u op „Installeren”. Het programma downloadt de update, sluit kort af en start bijgewerkt opnieuw. Instellingen, accounts en licentie blijven behouden.',
+        ]),
+        ('7. Licentie', [
+            'U kunt het programma 3 dagen gratis uitproberen.',
+            'De licentiestatus staat rechtsonder. Via de licentielink of het menu Licentie plakt u de sleutel en klikt u op „Activeren”.',
+        ]),
+        ('8. Privacy', [
+            'Het programma leest uw mailboxen alleen. Het verwijdert, verplaatst of markeert niets.',
+            'Wachtwoorden en Microsoft-aanmeldingen worden versleuteld alleen op uw pc opgeslagen. Er worden geen gegevens naar de fabrikant gestuurd. De updatecontrole vraagt alleen het versienummer op.',
+        ]),
+        ('9. Problemen oplossen', [
+            '„Aanmelding geweigerd”: gebruik een app-wachtwoord of schakel IMAP in bij uw provider.',
+            'Zakelijk Microsoft-account dat om goedkeuring vraagt: geef de getoonde link door aan uw IT-afdeling.',
+            'Een account meldt een fout: de melding staat in de statusbalk en onder „E-mailaccounts …”. De andere accounts werken gewoon door.',
+            'Geen printer in de lijst: richt de printer eerst in Windows in en start het programma opnieuw.',
+            'Meer hulp: menu ? → Contact met support.',
+        ]),
+    ],
+    'pl': [
+        ('1. Konfiguracja kont e-mail', [
+            'Przy pierwszym uruchomieniu otwiera się konfiguracja konta. Później: przycisk „Konta e-mail …” w prawym górnym rogu lub menu Plik.',
+            'Można połączyć do trzech skrzynek (konto główne, konto 2 i konto 3). Załączniki ze wszystkich kont pojawiają się razem na jednej liście.',
+            'Wybierz dostawcę (zwykle rozpoznawany automatycznie po adresie), wpisz adres i hasło, a następnie „Sprawdź połączenie i zapisz”.',
+            'Gmail: potrzebne jest hasło aplikacji. Konto Google → Bezpieczeństwo → włącz weryfikację dwuetapową → Hasła do aplikacji.',
+            'Outlook.com, Hotmail, Live i Microsoft 365: wybierz dostawcę „Microsoft”. Logowanie odbywa się w przeglądarce u Microsoft; program nie zapisuje hasła. W przypadku kont firmowych dział IT może musieć jednorazowo wyrazić zgodę.',
+        ]),
+        ('2. Pobieranie załączników', [
+            'Program wyszukuje wiadomości z załącznikami PDF, JPEG i PNG i pokazuje je na liście.',
+            'Obrazy umieszczone bezpośrednio w treści wiadomości, a nie jako załącznik, są automatycznie zamieniane na załącznik. Pojawiają się z dopiskiem „(obraz w treści)” i drukuje się je jak każdy inny załącznik. Bardzo małe obrazy, np. logo, są pomijane.',
+            '„Sprawdzaj automatycznie co … s” utrzymuje listę aktualną. „Sprawdź pocztę teraz” wyszukuje od razu.',
+            'U góry ustawiasz okres i typy plików. Pole wyszukiwania filtruje po nadawcy, temacie lub nazwie pliku.',
+            'Kolumna „Konto” pokazuje, z której skrzynki pochodzi załącznik. Kolumny można przesuwać myszą; kolejność jest zapamiętywana.',
+        ]),
+        ('3. Drukowanie', [
+            'Aby zaznaczyć załącznik, wystarczy kliknąć jego wiersz – nie trzeba trafiać dokładnie w pole. Kolejne kliknięcie usuwa zaznaczenie. „Zaznacz wszystko” zaznacza wszystkie pozycje.',
+            'Wybierz drukarkę, liczbę kopii oraz druk czarno-biały lub kolorowy i kliknij „Drukuj zaznaczone”.',
+            'Każdy załącznik jest drukowany jako osobne zadanie ze wszystkimi stronami. Strony w poziomie są automatycznie obracane.',
+            '„Dwustronnie”: wyłączone (domyślnie) każda strona na osobnym arkuszu; włączone drukuje obie strony, jeśli drukarka to obsługuje.',
+            'Wydrukowane pozycje stają się szare i otrzymują datę i godzinę w kolumnie „Wydrukowano”.',
+            '„Pokaż okno drukowania” otwiera przed drukiem okno drukowania Windows, np. aby wybrać podajnik.',
+        ]),
+        ('4. Inne funkcje', [
+            'Dwukrotne kliknięcie otwiera plik w podglądzie.',
+            'Prawy przycisk myszy: zapisz jako, oznacz jako wydrukowane, usuń z listy.',
+            'Klawisz Delete lub „Usuń zaznaczone” usuwa pozycje tylko z listy, nie ze skrzynki.',
+            '„Drukuj nagłówek”: wiadomości z obrazami w treści są drukowane w całości z nadawcą, datą i tematem.',
+        ]),
+        ('5. Ustawienia', [
+            'Menu Ustawienia: język, jasny lub ciemny motyw, wielkość czcionki.',
+            '„Uruchamiaj z Windows” uruchamia program automatycznie, na życzenie niewidocznie w obszarze powiadomień.',
+            'Zminimalizowany lub w obszarze powiadomień program zużywa bardzo mało zasobów.',
+        ]),
+        ('6. Aktualizacje', [
+            'Menu ? → „Sprawdź aktualizacje …” sprawdza, czy jest nowa wersja. Program sprawdza to też raz dziennie (można wyłączyć).',
+            'Gdy jest nowa wersja, kliknij „Zainstaluj”. Program pobiera aktualizację, na chwilę się zamyka i uruchamia ponownie. Ustawienia, konta i licencja pozostają bez zmian.',
+        ]),
+        ('7. Licencja', [
+            'Możesz bezpłatnie testować program przez 3 dni.',
+            'Stan licencji widać w prawym dolnym rogu. Przez link licencji lub menu Licencja wklej klucz i kliknij „Aktywuj”.',
+        ]),
+        ('8. Prywatność', [
+            'Program tylko czyta Twoje skrzynki. Niczego nie usuwa, nie przenosi ani nie oznacza.',
+            'Hasła i logowania Microsoft są zapisywane w postaci zaszyfrowanej wyłącznie na Twoim komputerze. Żadne dane nie są wysyłane do producenta. Sprawdzanie aktualizacji pobiera tylko numer wersji.',
+        ]),
+        ('9. Rozwiązywanie problemów', [
+            '„Logowanie odrzucone”: użyj hasła aplikacji lub włącz IMAP u dostawcy.',
+            'Firmowe konto Microsoft wymagające zgody: przekaż wyświetlony link do działu IT.',
+            'Konto zgłasza błąd: komunikat pojawia się na pasku stanu i w „Konta e-mail …”. Pozostałe konta działają dalej.',
+            'Brak drukarki na liście: najpierw skonfiguruj drukarkę w Windows i uruchom program ponownie.',
+            'Dalsza pomoc: menu ? → Kontakt z pomocą.',
+        ]),
+    ],
+    'ru': [
+        ('1. Настройка почтовых ящиков', [
+            'При первом запуске открывается настройка учётной записи. Позже: кнопка «Почтовые ящики …» справа вверху или меню «Файл».',
+            'Можно подключить до трёх почтовых ящиков (основной, ящик 2 и ящик 3). Вложения из всех ящиков отображаются в одном списке.',
+            'Выберите провайдера (обычно определяется по адресу автоматически), введите адрес и пароль и нажмите «Проверить подключение и сохранить».',
+            'Gmail: нужен пароль приложения. Аккаунт Google → Безопасность → включить двухэтапную аутентификацию → Пароли приложений.',
+            'Outlook.com, Hotmail, Live и Microsoft 365: выберите провайдера «Microsoft». Вход выполняется в браузере на сайте Microsoft, программа не хранит пароль. Для рабочих учётных записей ИТ-отделу может потребоваться один раз дать согласие.',
+        ]),
+        ('2. Получение вложений', [
+            'Программа ищет письма с вложениями PDF, JPEG и PNG и показывает их в списке.',
+            'Изображения, вставленные прямо в текст письма, а не прикреплённые как вложение, автоматически превращаются во вложение. Они отмечены в списке как «(изображение в тексте)» и печатаются как обычные вложения. Очень маленькие изображения, например логотипы, пропускаются.',
+            '«Проверять автоматически каждые … с» поддерживает список в актуальном состоянии. «Проверить почту» ищет сразу.',
+            'Вверху задаются период и типы файлов. Поле поиска фильтрует по отправителю, теме или имени файла.',
+            'Столбец «Ящик» показывает, из какого ящика пришло вложение. Столбцы можно перетаскивать мышью, порядок сохраняется.',
+        ]),
+        ('3. Печать', [
+            'Чтобы отметить вложение, достаточно щёлкнуть по строке — не нужно точно попадать в флажок. Повторный щелчок снимает отметку. «Выбрать все» отмечает все строки.',
+            'Выберите принтер, число копий и чёрно-белую или цветную печать, затем нажмите «Печать отмеченных».',
+            'Каждое вложение печатается отдельным заданием со всеми страницами. Альбомные страницы поворачиваются автоматически.',
+            '«Двусторонняя печать»: выключено (по умолчанию) — каждая страница на отдельном листе; включено — печать с двух сторон, если принтер это умеет.',
+            'Напечатанные строки становятся серыми, в столбце «Напечатано» появляются дата и время.',
+            '«Показывать окно печати» открывает окно печати Windows перед печатью, например для выбора лотка.',
+        ]),
+        ('4. Другие функции', [
+            'Двойной щелчок открывает файл в предпросмотре.',
+            'Правый щелчок: сохранить как, отметить как напечатанное, убрать из списка.',
+            'Клавиша Delete или «Удалить отмеченные» убирает строки только из списка, но не из почтового ящика.',
+            '«Печатать заголовок»: письма с изображениями в тексте печатаются целиком с отправителем, датой и темой.',
+        ]),
+        ('5. Настройки', [
+            'Меню «Настройки»: язык, светлая или тёмная тема, размер шрифта.',
+            '«Запускать вместе с Windows» запускает программу автоматически, при желании скрыто в области уведомлений.',
+            'В свёрнутом виде или в области уведомлений программа расходует очень мало ресурсов.',
+        ]),
+        ('6. Обновления', [
+            'Меню ? → «Проверить обновления …» проверяет, есть ли новая версия. Кроме того, программа проверяет это раз в день (можно отключить).',
+            'Если есть новая версия, нажмите «Установить». Программа загрузит обновление, ненадолго закроется и запустится снова. Настройки, ящики и лицензия сохраняются.',
+        ]),
+        ('7. Лицензия', [
+            'Программу можно бесплатно опробовать в течение 3 дней.',
+            'Состояние лицензии отображается справа внизу. Через ссылку лицензии или меню «Лицензия» вставьте ключ и нажмите «Активировать».',
+        ]),
+        ('8. Конфиденциальность', [
+            'Программа только читает ваши почтовые ящики. Она ничего не удаляет, не перемещает и не помечает.',
+            'Пароли и входы Microsoft хранятся в зашифрованном виде только на вашем ПК. Производителю никакие данные не передаются. При проверке обновлений запрашивается только номер версии.',
+        ]),
+        ('9. Устранение проблем', [
+            '«Вход отклонён»: используйте пароль приложения или включите IMAP у провайдера.',
+            'Рабочая учётная запись Microsoft требует согласия: передайте показанную ссылку в ИТ-отдел.',
+            'Ящик сообщает об ошибке: сообщение видно в строке состояния и в «Почтовые ящики …». Остальные ящики продолжают работать.',
+            'Нет принтера в списке: сначала настройте принтер в Windows и перезапустите программу.',
+            'Дополнительная помощь: меню ? → Связаться с поддержкой.',
+        ]),
+    ],
+    'tr': [
+        ('1. E-posta hesaplarını ayarlama', [
+            'İlk başlatmada hesap kurulumu açılır. Daha sonra: sağ üstteki „E-posta hesapları …” düğmesi veya Dosya menüsü.',
+            'En fazla üç posta kutusu bağlanabilir (ana hesap, hesap 2 ve hesap 3). Tüm hesapların ekleri tek bir listede birlikte görünür.',
+            'Sağlayıcıyı seçin (genellikle adresten otomatik tanınır), adresi ve parolayı girin, ardından „Bağlantıyı test et ve kaydet”e tıklayın.',
+            'Gmail: bir uygulama şifresi gerekir. Google Hesabı → Güvenlik → 2 adımlı doğrulamayı açın → Uygulama şifreleri.',
+            'Outlook.com, Hotmail, Live ve Microsoft 365: „Microsoft” sağlayıcısını seçin. Oturum tarayıcıda Microsoft’ta açılır; program parola saklamaz. Kurumsal hesaplarda BT ekibinin bir kez onay vermesi gerekebilir.',
+        ]),
+        ('2. Ekleri alma', [
+            'Program PDF, JPEG ve PNG eki olan e-postaları arar ve listede gösterir.',
+            'E-postanın metninde doğrudan yer alan ve ek olarak gönderilmemiş resimler otomatik olarak eke dönüştürülür. Listede „(metindeki resim)” notuyla görünür ve diğer ekler gibi yazdırılır. Logolar gibi çok küçük resimler atlanır.',
+            '„Otomatik olarak her … sn” listeyi güncel tutar. „E-postaları şimdi al” hemen arar.',
+            'Üst kısımda zaman aralığını ve dosya türlerini ayarlarsınız. Arama kutusu gönderene, konuya veya dosya adına göre süzer.',
+            '„Hesap” sütunu bir ekin hangi posta kutusundan geldiğini gösterir. Sütunlar fareyle taşınabilir; sıra kaydedilir.',
+        ]),
+        ('3. Yazdırma', [
+            'Bir eki işaretlemek için satırına tıklamanız yeterlidir, kutuyu tam tutturmanız gerekmez. İkinci tıklama işareti kaldırır. „Tümünü seç” tüm satırları işaretler.',
+            'Yazıcıyı, kopya sayısını ve siyah beyaz ya da renkli baskıyı seçin, ardından „İşaretlileri yazdır”a tıklayın.',
+            'Her ek, tüm sayfalarıyla ayrı bir yazdırma işi olarak basılır. Yatay sayfalar otomatik olarak döndürülür.',
+            '„Çift taraflı”: kapalı (varsayılan) her sayfa ayrı bir kağıda; açık, yazıcı destekliyorsa iki yüze de basılır.',
+            'Yazdırılan satırlar griye döner ve „Yazdırıldı” sütununda tarih ve saat görünür.',
+            '„Yazdırma penceresini göster” yazdırmadan önce Windows yazdırma penceresini açar, örneğin kağıt tepsisi için.',
+        ]),
+        ('4. Diğer işlevler', [
+            'Çift tıklama dosyayı önizlemede açar.',
+            'Sağ tıklama: farklı kaydet, yazdırıldı olarak işaretle, listeden kaldır.',
+            'Delete tuşu veya „İşaretlileri sil” satırları yalnızca listeden kaldırır, posta kutusundan değil.',
+            '„Başlığı da yazdır”: metninde resim olan e-postalar gönderen, tarih ve konuyla birlikte bütün olarak yazdırılır.',
+        ]),
+        ('5. Ayarlar', [
+            'Ayarlar menüsü: dil, açık veya koyu tema, yazı boyutu.',
+            '„Windows ile başlat” programı otomatik başlatır, istenirse bildirim alanında gizli olarak.',
+            'Simge durumunda veya bildirim alanında program çok az kaynak kullanır.',
+        ]),
+        ('6. Güncellemeler', [
+            'Menü ? → „Güncellemeleri denetle …” yeni bir sürüm olup olmadığını kontrol eder. Program ayrıca günde bir kez kendisi kontrol eder (kapatılabilir).',
+            'Yeni bir sürüm varsa „Yükle”ye tıklayın. Program güncellemeyi indirir, kısa süre kapanır ve güncellenmiş olarak yeniden başlar. Ayarlar, hesaplar ve lisans korunur.',
+        ]),
+        ('7. Lisans', [
+            'Programı 3 gün ücretsiz deneyebilirsiniz.',
+            'Lisans durumu sağ altta görünür. Lisans bağlantısı veya Lisans menüsü üzerinden anahtarı yapıştırın ve „Etkinleştir”e tıklayın.',
+        ]),
+        ('8. Gizlilik', [
+            'Program posta kutularınızı yalnızca okur. Hiçbir şeyi silmez, taşımaz veya işaretlemez.',
+            'Parolalar ve Microsoft oturumları şifrelenmiş olarak yalnızca bilgisayarınızda saklanır. Üreticiye hiçbir veri gönderilmez. Güncelleme denetimi yalnızca sürüm numarasını sorar.',
+        ]),
+        ('9. Sorun giderme', [
+            '„Oturum açma reddedildi”: bir uygulama şifresi kullanın veya sağlayıcınızda IMAP’i etkinleştirin.',
+            'Onay isteyen kurumsal Microsoft hesabı: gösterilen bağlantıyı BT ekibinize iletin.',
+            'Bir hesap hata bildiriyor: mesaj durum çubuğunda ve „E-posta hesapları …” altında görünür. Diğer hesaplar çalışmaya devam eder.',
+            'Listede yazıcı yok: önce yazıcıyı Windows’ta kurun ve programı yeniden başlatın.',
+            'Daha fazla yardım: menü ? → Destekle iletişime geç.',
+        ]),
+    ],
+})
