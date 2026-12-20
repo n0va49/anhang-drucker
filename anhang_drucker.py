@@ -40,9 +40,9 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.6"
+APP_VERSION = "3.7"
 TRIAL_DAYS = 14
-SHOP_URL = "https://www.deine-webseite.de/anhang-drucker"  # PLATZHALTER: Link zur Kauf-/Verlängerungsseite
+SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
 COPYRIGHT_YEAR = 2026
 SUPPORT_EMAIL = ""
@@ -6109,6 +6109,487 @@ def _lic_dlg_init_36b(self, *args, **kwargs):
 
 
 LicenseDialog.__init__ = _lic_dlg_init_36b
+
+
+# ===========================================================================
+# Erweiterung 3.7 Online-Aktivierung (Einzelplatz 1 PC, Büro bis 5 PCs)
+# ===========================================================================
+# ---- 3.7: Online-Aktivierung (Einzelplatz 1 PC, Büro bis 5 PCs) -----------------
+#
+# Beim Eingeben des Schlüssels meldet sich das Programm einmal beim Lizenzserver
+# und danach etwa alle 30 Tage im Hintergrund. Übertragen werden nur der
+# Schlüssel, eine anonyme Gerätekennung (SHA-256-Hash) und eine Zufallszahl.
+# Der Server antwortet mit einer Ed25519-Signatur, die das Programm mit dem
+# eingebauten öffentlichen Schlüssel prüft. Ohne Internet läuft das Programm
+# 45 Tage weiter (Kulanz), danach ist zum Drucken eine Bestätigung nötig.
+import copy as _copy37
+import hashlib as _hl37
+import secrets as _sec37
+import uuid as _uuid37
+import platform as _platform37
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey as _EdPub37
+
+AKTIVIERUNG_URL = os.environ.get('PPM_AKTIVIERUNG_URL') or 'https://printpilot-mail.de/lizenz/aktivieren.php'
+AKT_PRUEFEN_TAGE = 30      # so oft wird im Hintergrund nachgefragt
+AKT_KULANZ_TAGE = 45       # so lange läuft das Programm ohne erfolgreiche Bestätigung
+AKT_WIEDERHOLEN_STD = 6    # Abstand zwischen Versuchen, solange die Bestätigung aussteht
+_AKT_HART = ('limit', 'gesperrt', 'ungueltig')
+
+_V37_TR = {
+    'Diese Lizenz ist bereits auf der erlaubten Anzahl an PCs aktiv ({n}). Geben Sie sie auf einem anderen PC frei (Menü „Lizenz“ → „Lizenz auf diesem PC freigeben …“) oder wenden Sie sich an den Support.': {
+        'en': 'This license is already active on the permitted number of PCs ({n}). Release it on another PC (menu “License” → “Release license on this PC …”) or contact support.',
+        'fr': 'Cette licence est déjà active sur le nombre de PC autorisé ({n}). Libérez-la sur un autre PC (menu « Licence » → « Libérer la licence sur ce PC … ») ou contactez le support.',
+        'es': 'Esta licencia ya está activa en el número permitido de PC ({n}). Libérela en otro PC (menú «Licencia» → «Liberar la licencia en este PC …») o contacte con el soporte.',
+        'it': 'Questa licenza è già attiva sul numero consentito di PC ({n}). Liberala su un altro PC (menu «Licenza» → «Libera la licenza su questo PC …») o contatta l’assistenza.',
+        'pt': 'Esta licença já está ativa no número permitido de PCs ({n}). Liberte-a noutro PC (menu «Licença» → «Libertar licença neste PC …») ou contacte o suporte.',
+        'nl': 'Deze licentie is al actief op het toegestane aantal pc’s ({n}). Geef haar vrij op een andere pc (menu “Licentie” → “Licentie op deze pc vrijgeven …”) of neem contact op met support.',
+        'pl': 'Ta licencja jest już aktywna na dozwolonej liczbie komputerów ({n}). Zwolnij ją na innym komputerze (menu „Licencja” → „Zwolnij licencję na tym komputerze …”) lub skontaktuj się z pomocą.',
+        'ru': 'Эта лицензия уже активна на допустимом числе ПК ({n}). Освободите её на другом ПК (меню «Лицензия» → «Освободить лицензию на этом ПК …») или обратитесь в поддержку.',
+        'tr': 'Bu lisans izin verilen sayıda bilgisayarda zaten etkin ({n}). Başka bir bilgisayarda serbest bırakın (menü “Lisans” → “Lisansı bu bilgisayarda serbest bırak …”) veya destekle iletişime geçin.'},
+    'Diese Lizenz ist gesperrt, zum Beispiel nach einer Rückerstattung. Bitte wenden Sie sich an den Support.': {
+        'en': 'This license has been blocked, for example after a refund. Please contact support.',
+        'fr': 'Cette licence est bloquée, par exemple après un remboursement. Veuillez contacter le support.',
+        'es': 'Esta licencia está bloqueada, por ejemplo tras un reembolso. Contacte con el soporte.',
+        'it': 'Questa licenza è bloccata, ad esempio dopo un rimborso. Contatta l’assistenza.',
+        'pt': 'Esta licença está bloqueada, por exemplo após um reembolso. Contacte o suporte.',
+        'nl': 'Deze licentie is geblokkeerd, bijvoorbeeld na een terugbetaling. Neem contact op met support.',
+        'pl': 'Ta licencja jest zablokowana, np. po zwrocie płatności. Skontaktuj się z pomocą.',
+        'ru': 'Эта лицензия заблокирована, например после возврата денег. Обратитесь в поддержку.',
+        'tr': 'Bu lisans engellendi (ör. bir iadeden sonra). Lütfen destekle iletişime geçin.'},
+    'Dieser Lizenzschlüssel ist ungültig.': {
+        'en': 'This license key is invalid.', 'fr': 'Cette clé de licence n’est pas valide.',
+        'es': 'Esta clave de licencia no es válida.', 'it': 'Questa chiave di licenza non è valida.',
+        'pt': 'Esta chave de licença é inválida.', 'nl': 'Deze licentiesleutel is ongeldig.',
+        'pl': 'Ten klucz licencyjny jest nieprawidłowy.', 'ru': 'Этот лицензионный ключ недействителен.',
+        'tr': 'Bu lisans anahtarı geçersiz.'},
+    'Die Lizenz konnte seit längerer Zeit nicht online bestätigt werden. Bitte stellen Sie eine Internetverbindung her und starten Sie das Programm neu.': {
+        'en': 'The license could not be confirmed online for a long time. Please connect to the internet and restart the program.',
+        'fr': 'La licence n’a pas pu être confirmée en ligne depuis longtemps. Connectez-vous à Internet et redémarrez le programme.',
+        'es': 'La licencia no se ha podido confirmar en línea desde hace tiempo. Conéctese a Internet y reinicie el programa.',
+        'it': 'Da tempo non è stato possibile confermare la licenza online. Connettiti a Internet e riavvia il programma.',
+        'pt': 'Há muito tempo que não foi possível confirmar a licença online. Ligue-se à Internet e reinicie o programa.',
+        'nl': 'De licentie kon al lange tijd niet online worden bevestigd. Maak verbinding met internet en start het programma opnieuw.',
+        'pl': 'Od dłuższego czasu nie udało się potwierdzić licencji online. Połącz się z internetem i uruchom program ponownie.',
+        'ru': 'Лицензию давно не удаётся подтвердить онлайн. Подключитесь к интернету и перезапустите программу.',
+        'tr': 'Lisans uzun süredir çevrimiçi doğrulanamadı. Lütfen internete bağlanın ve programı yeniden başlatın.'},
+    'Die Lizenz wird online bestätigt, sobald eine Internetverbindung besteht. Bis dahin können Sie normal weiterarbeiten.': {
+        'en': 'The license will be confirmed online as soon as an internet connection is available. Until then you can keep working as usual.',
+        'fr': 'La licence sera confirmée en ligne dès qu’une connexion Internet sera disponible. D’ici là, vous pouvez travailler normalement.',
+        'es': 'La licencia se confirmará en línea en cuanto haya conexión a Internet. Mientras tanto puede seguir trabajando con normalidad.',
+        'it': 'La licenza verrà confermata online non appena sarà disponibile una connessione Internet. Nel frattempo puoi lavorare normalmente.',
+        'pt': 'A licença será confirmada online assim que houver ligação à Internet. Até lá pode continuar a trabalhar normalmente.',
+        'nl': 'De licentie wordt online bevestigd zodra er een internetverbinding is. Tot die tijd kunt u gewoon verder werken.',
+        'pl': 'Licencja zostanie potwierdzona online, gdy tylko będzie połączenie z internetem. Do tego czasu możesz normalnie pracować.',
+        'ru': 'Лицензия будет подтверждена онлайн, как только появится подключение к интернету. До тех пор можно работать как обычно.',
+        'tr': 'Lisans, internet bağlantısı olur olmaz çevrimiçi doğrulanacaktır. O zamana kadar normal şekilde çalışabilirsiniz.'},
+    'Lizenz auf diesem PC freigeben …': {
+        'en': 'Release license on this PC …', 'fr': 'Libérer la licence sur ce PC …',
+        'es': 'Liberar la licencia en este PC …', 'it': 'Libera la licenza su questo PC …',
+        'pt': 'Libertar licença neste PC …', 'nl': 'Licentie op deze pc vrijgeven …',
+        'pl': 'Zwolnij licencję na tym komputerze …', 'ru': 'Освободить лицензию на этом ПК …',
+        'tr': 'Lisansı bu bilgisayarda serbest bırak …'},
+    'Soll die Lizenz auf diesem PC freigegeben werden?\n\nDanach können Sie sie auf einem anderen PC aktivieren. Auf diesem PC ist zum Drucken dann wieder ein Lizenzschlüssel nötig.': {
+        'en': 'Release the license on this PC?\n\nYou can then activate it on another PC. This PC will need a license key again to print.',
+        'fr': 'Libérer la licence sur ce PC ?\n\nVous pourrez ensuite l’activer sur un autre PC. Ce PC aura de nouveau besoin d’une clé de licence pour imprimer.',
+        'es': '¿Liberar la licencia en este PC?\n\nDespués podrá activarla en otro PC. Este PC volverá a necesitar una clave de licencia para imprimir.',
+        'it': 'Liberare la licenza su questo PC?\n\nPotrai poi attivarla su un altro PC. Questo PC avrà di nuovo bisogno di una chiave di licenza per stampare.',
+        'pt': 'Libertar a licença neste PC?\n\nDepois pode ativá-la noutro PC. Este PC voltará a precisar de uma chave de licença para imprimir.',
+        'nl': 'Licentie op deze pc vrijgeven?\n\nDaarna kunt u haar op een andere pc activeren. Deze pc heeft dan weer een licentiesleutel nodig om af te drukken.',
+        'pl': 'Zwolnić licencję na tym komputerze?\n\nPotem możesz aktywować ją na innym komputerze. Ten komputer będzie znów potrzebował klucza licencyjnego do drukowania.',
+        'ru': 'Освободить лицензию на этом ПК?\n\nПосле этого её можно активировать на другом ПК. Для печати на этом ПК снова понадобится лицензионный ключ.',
+        'tr': 'Lisans bu bilgisayarda serbest bırakılsın mı?\n\nArdından başka bir bilgisayarda etkinleştirebilirsiniz. Bu bilgisayar yazdırmak için yeniden bir lisans anahtarına ihtiyaç duyar.'},
+    'Die Lizenz wurde auf diesem PC freigegeben.': {
+        'en': 'The license has been released on this PC.', 'fr': 'La licence a été libérée sur ce PC.',
+        'es': 'La licencia se ha liberado en este PC.', 'it': 'La licenza è stata liberata su questo PC.',
+        'pt': 'A licença foi libertada neste PC.', 'nl': 'De licentie is op deze pc vrijgegeven.',
+        'pl': 'Licencja została zwolniona na tym komputerze.', 'ru': 'Лицензия на этом ПК освобождена.',
+        'tr': 'Lisans bu bilgisayarda serbest bırakıldı.'},
+    'Die Lizenz konnte nicht freigegeben werden: {fehler}': {
+        'en': 'The license could not be released: {fehler}', 'fr': 'La licence n’a pas pu être libérée : {fehler}',
+        'es': 'No se pudo liberar la licencia: {fehler}', 'it': 'Impossibile liberare la licenza: {fehler}',
+        'pt': 'Não foi possível libertar a licença: {fehler}', 'nl': 'De licentie kon niet worden vrijgegeven: {fehler}',
+        'pl': 'Nie udało się zwolnić licencji: {fehler}', 'ru': 'Не удалось освободить лицензию: {fehler}',
+        'tr': 'Lisans serbest bırakılamadı: {fehler}'},
+    'Auf diesem PC ist keine Lizenz eingetragen.': {
+        'en': 'No license is registered on this PC.', 'fr': 'Aucune licence n’est enregistrée sur ce PC.',
+        'es': 'No hay ninguna licencia registrada en este PC.', 'it': 'Su questo PC non è registrata alcuna licenza.',
+        'pt': 'Não há nenhuma licença registada neste PC.', 'nl': 'Op deze pc is geen licentie geregistreerd.',
+        'pl': 'Na tym komputerze nie zarejestrowano licencji.', 'ru': 'На этом ПК лицензия не зарегистрирована.',
+        'tr': 'Bu bilgisayarda kayıtlı lisans yok.'},
+    'Lizenz auf zu vielen PCs aktiv': {
+        'en': 'License active on too many PCs', 'fr': 'Licence active sur trop de PC',
+        'es': 'Licencia activa en demasiados PC', 'it': 'Licenza attiva su troppi PC',
+        'pt': 'Licença ativa em demasiados PCs', 'nl': 'Licentie actief op te veel pc’s',
+        'pl': 'Licencja aktywna na zbyt wielu komputerach', 'ru': 'Лицензия активна на слишком многих ПК',
+        'tr': 'Lisans çok fazla bilgisayarda etkin'},
+    'Lizenz gesperrt': {
+        'en': 'License blocked', 'fr': 'Licence bloquée', 'es': 'Licencia bloqueada', 'it': 'Licenza bloccata',
+        'pt': 'Licença bloqueada', 'nl': 'Licentie geblokkeerd', 'pl': 'Licencja zablokowana',
+        'ru': 'Лицензия заблокирована', 'tr': 'Lisans engellendi'},
+    'Lizenz ungültig': {
+        'en': 'License invalid', 'fr': 'Licence non valide', 'es': 'Licencia no válida', 'it': 'Licenza non valida',
+        'pt': 'Licença inválida', 'nl': 'Licentie ongeldig', 'pl': 'Licencja nieprawidłowa',
+        'ru': 'Лицензия недействительна', 'tr': 'Lisans geçersiz'},
+    'Lizenz nicht bestätigt': {
+        'en': 'License not confirmed', 'fr': 'Licence non confirmée', 'es': 'Licencia no confirmada',
+        'it': 'Licenza non confermata', 'pt': 'Licença não confirmada', 'nl': 'Licentie niet bevestigd',
+        'pl': 'Licencja niepotwierdzona', 'ru': 'Лицензия не подтверждена', 'tr': 'Lisans doğrulanmadı'},
+    'Aktiv auf {belegt} von {plaetze} PCs.': {
+        'en': 'Active on {belegt} of {plaetze} PCs.', 'fr': 'Active sur {belegt} PC sur {plaetze}.',
+        'es': 'Activa en {belegt} de {plaetze} PC.', 'it': 'Attiva su {belegt} di {plaetze} PC.',
+        'pt': 'Ativa em {belegt} de {plaetze} PCs.', 'nl': 'Actief op {belegt} van {plaetze} pc’s.',
+        'pl': 'Aktywna na {belegt} z {plaetze} komputerów.', 'ru': 'Активна на {belegt} из {plaetze} ПК.',
+        'tr': '{plaetze} bilgisayarın {belegt} tanesinde etkin.'},
+    'Die Antwort des Lizenzservers ist ungültig.': {
+        'en': 'The license server’s response is invalid.', 'fr': 'La réponse du serveur de licences n’est pas valide.',
+        'es': 'La respuesta del servidor de licencias no es válida.', 'it': 'La risposta del server delle licenze non è valida.',
+        'pt': 'A resposta do servidor de licenças é inválida.', 'nl': 'Het antwoord van de licentieserver is ongeldig.',
+        'pl': 'Odpowiedź serwera licencji jest nieprawidłowa.', 'ru': 'Ответ сервера лицензий недействителен.',
+        'tr': 'Lisans sunucusunun yanıtı geçersiz.'},
+    'Die Lizenz wird beim Aktivieren einmal online bestätigt und gilt für die gekaufte Anzahl an PCs.': {
+        'en': 'The license is confirmed online once when you activate it and is valid for the number of PCs purchased.',
+        'fr': 'La licence est confirmée une fois en ligne lors de l’activation et vaut pour le nombre de PC acheté.',
+        'es': 'La licencia se confirma una vez en línea al activarla y es válida para el número de PC adquirido.',
+        'it': 'La licenza viene confermata online una volta all’attivazione e vale per il numero di PC acquistato.',
+        'pt': 'A licença é confirmada online uma vez ao ativá-la e é válida para o número de PCs comprado.',
+        'nl': 'De licentie wordt bij het activeren eenmalig online bevestigd en geldt voor het gekochte aantal pc’s.',
+        'pl': 'Licencja jest jednorazowo potwierdzana online przy aktywacji i obowiązuje dla zakupionej liczby komputerów.',
+        'ru': 'Лицензия один раз подтверждается онлайн при активации и действует для купленного числа ПК.',
+        'tr': 'Lisans etkinleştirilirken bir kez çevrimiçi doğrulanır ve satın alınan bilgisayar sayısı için geçerlidir.'},
+}
+try:
+    for _de, _tr in _V37_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+def geraete_kennung():
+    """Anonyme, stabile Kennung dieses PCs (Hash, lässt keinen Rückschluss auf den Rechner zu)."""
+    roh = ''
+    if os.name == 'nt':
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Cryptography', 0,
+                                winreg.KEY_READ | getattr(winreg, 'KEY_WOW64_64KEY', 0)) as k:
+                roh = str(winreg.QueryValueEx(k, 'MachineGuid')[0])
+        except Exception:
+            roh = ''
+    if not roh:
+        roh = f'{_uuid37.getnode():012x}|{_platform37.node()}'
+    return _hl37.sha256(('PrintPilotMail-Geraet|' + roh).encode('utf-8')).hexdigest()[:32]
+
+
+class AktivierungsFehler(Exception):
+    """Server nicht erreichbar oder Antwort unbrauchbar (keine Aussage über die Lizenz)."""
+
+
+def aktivierung_anfrage(key, aktion='aktivieren', timeout=12):
+    geraet = geraete_kennung()
+    nonce = _sec37.token_hex(16)
+    body = json.dumps({'key': lizenz.normalisieren(key), 'geraet': geraet, 'nonce': nonce,
+                       'aktion': aktion, 'version': APP_VERSION}).encode('utf-8')
+    req = _urlrequest.Request(AKTIVIERUNG_URL, data=body, method='POST',
+                              headers={'Content-Type': 'application/json',
+                                       'User-Agent': f'PrintPilotMail/{APP_VERSION}'})
+    try:
+        with _urlrequest.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read(65536).decode('utf-8'))
+    except Exception as e:  # Netzwerk, HTTP-Fehler, kaputtes JSON
+        raise AktivierungsFehler(str(e) or e.__class__.__name__)
+    status = str(data.get('status') or '')
+    if status in ('', 'fehler'):
+        raise AktivierungsFehler(str(data.get('meldung') or 'Serverfehler'))
+    try:
+        serial = int(data.get('serial') or 0)
+        msg = f'PrintPilotMail-Aktivierung|{serial}|{geraet}|{nonce}|{status}'.encode('utf-8')
+        _EdPub37.from_public_bytes(lizenz.PUBLIC_KEY).verify(base64.b64decode(data.get('sig') or ''), msg)
+    except Exception:
+        raise AktivierungsFehler(_('Die Antwort des Lizenzservers ist ungültig.'))
+    data['geraet'] = geraet
+    return data
+
+
+def _akt_meldung(status, plaetze=None):
+    if status == 'limit':
+        return _('Diese Lizenz ist bereits auf der erlaubten Anzahl an PCs aktiv ({n}). Geben Sie sie auf einem '
+                 'anderen PC frei (Menü „Lizenz“ → „Lizenz auf diesem PC freigeben …“) oder wenden Sie sich an '
+                 'den Support.').format(n=plaetze or '?')
+    if status == 'gesperrt':
+        return _('Diese Lizenz ist gesperrt, zum Beispiel nach einer Rückerstattung. Bitte wenden Sie sich an den Support.')
+    if status == 'ungueltig':
+        return _('Dieser Lizenzschlüssel ist ungültig.')
+    return _('Die Lizenz konnte seit längerer Zeit nicht online bestätigt werden. Bitte stellen Sie eine '
+             'Internetverbindung her und starten Sie das Programm neu.')
+
+
+# ---- LicenseState erweitern ---------------------------------------------------
+def _lic_akt(self):
+    """Aktivierungsdaten für den aktuellen Schlüssel und diesen PC (neu angelegt, wenn sie nicht passen)."""
+    key = self.data.get('key')
+    geraet = getattr(self, '_geraet37', None) or geraete_kennung()
+    self._geraet37 = geraet
+    a = self.data.get('aktivierung')
+    if not isinstance(a, dict) or a.get('key') != key or a.get('geraet') != geraet:
+        a = {'key': key, 'geraet': geraet, 'seit': int(time.time())}
+        self.data['aktivierung'] = a
+        save_json(LICENSE_FILE(), self.data)
+    return a
+
+
+def _lic_akt_zustand(self):
+    """'keine' | 'ok' | 'ausstehend' | 'limit' | 'gesperrt' | 'ungueltig' | 'unbestaetigt'"""
+    if not self.serial:
+        return 'keine'
+    a = self._akt()
+    if a.get('status') in _AKT_HART:
+        return a['status']
+    ref = int(a.get('zuletzt_ok') or a.get('seit') or 0)
+    if time.time() - ref < AKT_KULANZ_TAGE * 86400:
+        return 'ok' if a.get('zuletzt_ok') else 'ausstehend'
+    return 'unbestaetigt'
+
+
+def _lic_akt_ergebnis(self, data):
+    """Serverantwort übernehmen (nur für den aktuellen Schlüssel)."""
+    a = self._akt()
+    st = data.get('status')
+    if st == 'ok':
+        a.update(status='ok', zuletzt_ok=int(time.time()))
+    elif st in _AKT_HART:
+        a['status'] = st
+    if data.get('plaetze'):
+        a['plaetze'], a['belegt'] = int(data.get('plaetze') or 0), int(data.get('belegt') or 0)
+    a['letzter_versuch'] = int(time.time())
+    save_json(LICENSE_FILE(), self.data)
+
+
+def _lic_akt_noetig(self):
+    """Soll jetzt im Hintergrund nachgefragt werden?"""
+    if not self.serial or self.expired:
+        return False
+    a = self._akt()
+    if a.get('status') == 'ungueltig':
+        return False
+    jetzt = time.time()
+    if jetzt - int(a.get('letzter_versuch') or 0) < AKT_WIEDERHOLEN_STD * 3600:
+        return False
+    if a.get('status') in ('limit', 'gesperrt'):   # vielleicht inzwischen freigegeben/entsperrt
+        return True
+    return not a.get('zuletzt_ok') or jetzt - int(a['zuletzt_ok']) > AKT_PRUEFEN_TAGE * 86400
+
+
+LicenseState._akt = _lic_akt
+LicenseState.akt_zustand = _lic_akt_zustand
+LicenseState.akt_ergebnis = _lic_akt_ergebnis
+LicenseState.akt_noetig = _lic_akt_noetig
+
+_lic_licensed_37 = LicenseState.licensed.fget
+_lic_may_print_37 = LicenseState.may_print.fget
+_lic_label_37 = LicenseState.label
+_lic_activate_37 = LicenseState.activate
+
+
+def _lic_licensed(self):
+    return _lic_licensed_37(self) and self.akt_zustand() in ('ok', 'ausstehend')
+
+
+def _lic_may_print(self):
+    if self.serial and not self.expired and self.akt_zustand() not in ('ok', 'ausstehend'):
+        return self.trial_left > 0
+    return _lic_may_print_37(self)
+
+
+def _lic_label(self):
+    if self.serial and not self.expired:
+        z = self.akt_zustand()
+        if z in _AKT_HART or z == 'unbestaetigt':
+            return {'limit': _('Lizenz auf zu vielen PCs aktiv'), 'gesperrt': _('Lizenz gesperrt'),
+                    'ungueltig': _('Lizenz ungültig')}.get(z, _('Lizenz nicht bestätigt'))
+    return _lic_label_37(self)
+
+
+def _lic_activate(self, key, name=''):
+    """Wie bisher prüfen und speichern, dann online bestätigen.
+    Bei Limit/Sperre wird der vorherige Zustand wiederhergestellt."""
+    vorher = _copy37.deepcopy(self.data), self.serial, self.expires
+    serial = _lic_activate_37(self, key, name)
+    self.akt_hinweis = ''
+    try:
+        data = aktivierung_anfrage(self.data['key'])
+    except AktivierungsFehler:
+        self.akt_hinweis = _('Die Lizenz wird online bestätigt, sobald eine Internetverbindung besteht. '
+                             'Bis dahin können Sie normal weiterarbeiten.')
+        self._akt()
+        return serial
+    if data.get('status') != 'ok':
+        self.data, self.serial, self.expires = vorher
+        save_json(LICENSE_FILE(), self.data)
+        raise lizenz.LizenzFehler(_akt_meldung(data.get('status'), data.get('plaetze')))
+    self.akt_ergebnis(data)
+    return serial
+
+
+LicenseState.licensed = property(_lic_licensed)
+LicenseState.may_print = property(_lic_may_print)
+LicenseState.label = _lic_label
+LicenseState.activate = _lic_activate
+
+
+# ---- Lizenzdialog: Hinweis auf Aktivierung, Anzahl PCs, Ergebnis -------------------
+_lic_dlg_init_37 = LicenseDialog.__init__
+
+
+def _lic_dlg_init_37b(self, parent, lic, *args, **kwargs):
+    _lic_dlg_init_37(self, parent, lic, *args, **kwargs)
+    try:
+        teile = [_('Die Lizenz wird beim Aktivieren einmal online bestätigt und gilt für die gekaufte Anzahl an PCs.')]
+        z = lic.akt_zustand()
+        a = lic.data.get('aktivierung') or {}
+        if z == 'ok' and a.get('plaetze'):
+            teile.append(_('Aktiv auf {belegt} von {plaetze} PCs.').format(belegt=a.get('belegt', 1), plaetze=a['plaetze']))
+        elif z == 'ausstehend':
+            teile.append(_('Die Lizenz wird online bestätigt, sobald eine Internetverbindung besteht. '
+                           'Bis dahin können Sie normal weiterarbeiten.'))
+        elif z in _AKT_HART or z == 'unbestaetigt':
+            teile.append(_akt_meldung(z, a.get('plaetze')))
+        import html as _h37
+        info = self.layout().itemAt(0).widget()
+        farbe = ' style="color:#c62828;"' if (z in _AKT_HART or z == 'unbestaetigt') else ''
+        block = f'<span{farbe}>' + '<br>'.join(_h37.escape(t) for t in teile) + '</span><br><br>'
+        txt = info.text()
+        marke = _("Lizenzschlüssel hier einfügen:")
+        i = txt.rfind(marke)
+        info.setText(txt[:i] + block + txt[i:] if i >= 0 else txt + '<br><br>' + block)
+    except Exception:
+        traceback.print_exc()
+
+
+def _lic_dlg_on_ok_37(self):
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        self.lic.activate(self.ed.text(), self.ed_name.text())
+    except lizenz.LizenzFehler as e:
+        QApplication.restoreOverrideCursor()
+        QMessageBox.warning(self, APP_NAME, _(str(e)))
+        return
+    QApplication.restoreOverrideCursor()
+    text = _("Vielen Dank! {app} ist jetzt lizenziert.").format(app=APP_NAME) + "\n\n" + self.lic.label()
+    if getattr(self.lic, 'akt_hinweis', ''):
+        text += "\n\n" + self.lic.akt_hinweis
+    QMessageBox.information(self, APP_NAME, text)
+    self.accept()
+
+
+LicenseDialog.__init__ = _lic_dlg_init_37b
+LicenseDialog.on_ok = _lic_dlg_on_ok_37
+
+
+# ---- Hauptfenster: Prüfung im Hintergrund, Menüpunkt „freigeben“ -----------------
+_build_menus_37 = MainWindow.build_menus
+
+
+def _build_menus_37b(self, *args, **kwargs):
+    _build_menus_37(self, *args, **kwargs)
+    try:
+        for act in self.menuBar().actions():
+            m = act.menu()
+            if m is not None and act.text() == _("&Lizenz"):
+                m.addSeparator()
+                a = m.addAction(_('Lizenz auf diesem PC freigeben …'))
+                a.triggered.connect(self.on_license_release)
+                break
+    except Exception:
+        traceback.print_exc()
+
+
+def _on_license_release(self):
+    lic = self.lic
+    if not lic.serial:
+        QMessageBox.information(self, APP_NAME, _('Auf diesem PC ist keine Lizenz eingetragen.'))
+        return
+    if QMessageBox.question(self, APP_NAME, _('Soll die Lizenz auf diesem PC freigegeben werden?\n\nDanach können '
+                                              'Sie sie auf einem anderen PC aktivieren. Auf diesem PC ist zum Drucken '
+                                              'dann wieder ein Lizenzschlüssel nötig.')) != QMessageBox.Yes:
+        return
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        data = aktivierung_anfrage(lic.data.get('key'), aktion='freigeben')
+        fehler = None if data.get('status') in ('freigegeben', 'ungueltig') else data.get('status')
+    except AktivierungsFehler as e:
+        fehler = str(e)
+    QApplication.restoreOverrideCursor()
+    if fehler:
+        QMessageBox.warning(self, APP_NAME, _('Die Lizenz konnte nicht freigegeben werden: {fehler}').format(fehler=fehler))
+        return
+    for k in ('key', 'aktivierung'):
+        lic.data.pop(k, None)
+    save_json(LICENSE_FILE(), lic.data)
+    lic.serial, lic.expires = None, None
+    self.update_license_label()
+    QMessageBox.information(self, APP_NAME, _('Die Lizenz wurde auf diesem PC freigegeben.'))
+
+
+def _akt_pruefen(self):
+    lic = self.lic
+    if getattr(self, '_akt_laeuft', False) or not lic.akt_noetig():
+        return
+    self._akt_laeuft = True
+    key = lic.data.get('key')
+    vorher = lic.akt_zustand()
+
+    def job(progress=None):
+        try:
+            return ('ok', aktivierung_anfrage(key))
+        except AktivierungsFehler as e:
+            return ('fehler', str(e))
+
+    def fertig(res):
+        self._akt_laeuft = False
+        if lic.data.get('key') != key:      # inzwischen anderer Schlüssel eingegeben
+            return
+        art, wert = res
+        if art == 'ok':
+            lic.akt_ergebnis(wert)
+        else:
+            lic._akt()['letzter_versuch'] = int(time.time())
+            save_json(LICENSE_FILE(), lic.data)
+        jetzt = lic.akt_zustand()
+        self.update_license_label()
+        if jetzt != vorher and (jetzt in _AKT_HART or jetzt == 'unbestaetigt'):
+            a = lic.data.get('aktivierung') or {}
+            QMessageBox.warning(self, APP_NAME, _akt_meldung(jetzt, a.get('plaetze')))
+
+    def fehler(msg):
+        self._akt_laeuft = False
+
+    w = Worker(job)
+    w.signals.done.connect(fertig)
+    w.signals.error.connect(fehler)
+    self._akt_worker = w
+    self.pool.start(w)
+
+
+MainWindow.build_menus = _build_menus_37b
+MainWindow.on_license_release = _on_license_release
+MainWindow.akt_pruefen = _akt_pruefen
+
+_init_37 = MainWindow.__init__
+
+
+def _init_37b(self, *args, **kwargs):
+    _init_37(self, *args, **kwargs)
+    try:
+        QTimer.singleShot(5000, self.akt_pruefen)
+        self._akt_timer = QTimer(self)
+        self._akt_timer.timeout.connect(self.akt_pruefen)
+        self._akt_timer.start(60 * 60 * 1000)        # stündlich schauen, ob eine Prüfung fällig ist
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_37b
 
 
 if __name__ == "__main__":
