@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.7"
+APP_VERSION = "3.8"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -6590,6 +6590,241 @@ def _init_37b(self, *args, **kwargs):
 
 
 MainWindow.__init__ = _init_37b
+
+
+# ===========================================================================
+# PrintPilot Mail 3.8 – E-Rechnungen (XRechnung, UBL und CII/ZUGFeRD-XML)
+#  * XML-Anhänge, die eine E-Rechnung sind, erscheinen als Typ „XRechnung“
+#  * Drucken und Öffnen zeigen eine lesbare Rechnung (A4) statt XML-Code,
+#    eingebettete PDF-Anlagen werden direkt dahinter gedruckt
+#  * Speichern legt weiterhin die originale XML-Datei ab (rechtlich maßgeblich)
+# ---------------------------------------------------------------------------
+import e_rechnung as _er  # noqa: E402
+
+XR = 'XRechnung'
+ALLOWED_EXT['.xml'] = XR
+ALLOWED_MIME.update({'application/xml': XR, 'text/xml': XR})
+INTERESTING_BS = tuple(INTERESTING_BS) + ('"application" "xml"', '"text" "xml"', '.xml"')
+_ALL_TYPES = tuple(_ALL_TYPES) + (XR,)
+
+_V38_TR = {
+    'E-Rechnung': {'en': 'E-invoice', 'fr': 'Facture électronique', 'es': 'Factura electrónica',
+                   'it': 'Fattura elettronica', 'pt': 'Fatura eletrónica', 'nl': 'E-factuur',
+                   'pl': 'E-faktura', 'ru': 'Электронный счёт', 'tr': 'E-fatura'},
+    'E-Rechnungen (XRechnung, ZUGFeRD-XML) anzeigen': {
+        'en': 'Show e-invoices (XRechnung, ZUGFeRD XML)', 'fr': 'Afficher les factures électroniques (XRechnung, XML ZUGFeRD)',
+        'es': 'Mostrar facturas electrónicas (XRechnung, XML ZUGFeRD)', 'it': 'Mostra fatture elettroniche (XRechnung, XML ZUGFeRD)',
+        'pt': 'Mostrar faturas eletrónicas (XRechnung, XML ZUGFeRD)', 'nl': 'E-facturen tonen (XRechnung, ZUGFeRD-XML)',
+        'pl': 'Pokaż e-faktury (XRechnung, ZUGFeRD XML)', 'ru': 'Показывать электронные счета (XRechnung, ZUGFeRD XML)',
+        'tr': 'E-faturaları göster (XRechnung, ZUGFeRD XML)'},
+    '{datei} ist keine lesbare E-Rechnung: {fehler}': {
+        'en': '{datei} is not a readable e-invoice: {fehler}', 'fr': "{datei} n'est pas une facture électronique lisible : {fehler}",
+        'es': '{datei} no es una factura electrónica legible: {fehler}', 'it': '{datei} non è una fattura elettronica leggibile: {fehler}',
+        'pt': '{datei} não é uma fatura eletrónica legível: {fehler}', 'nl': '{datei} is geen leesbare e-factuur: {fehler}',
+        'pl': '{datei} nie jest czytelną e-fakturą: {fehler}', 'ru': '{datei} не является читаемым электронным счётом: {fehler}',
+        'tr': '{datei} okunabilir bir e-fatura değil: {fehler}'},
+}
+try:
+    for _de, _tr in _V38_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+def _xr_pdf(path):
+    """Lesbare PDF zu einer gespeicherten E-Rechnung (wird bei Bedarf neu erzeugt)."""
+    pdf = path + '.lesbar.pdf'
+    try:
+        if os.path.exists(pdf) and os.path.getmtime(pdf) >= os.path.getmtime(path) and _pdf_ok(pdf):
+            return pdf
+    except OSError:
+        pass
+    with open(path, 'rb') as f:
+        data = f.read()
+    try:
+        _er.als_pdf(data, pdf, quelle=os.path.basename(path).split('_', 1)[-1])
+    except _er.KeineERechnung as e:
+        raise RuntimeError(_('{datei} ist keine lesbare E-Rechnung: {fehler}')
+                           .format(datei=os.path.basename(path).split('_', 1)[-1], fehler=e))
+    return pdf
+
+
+# ---- Beim Abrufen: nur XML-Dateien zeigen, die wirklich E-Rechnungen sind ------
+
+_mime_to_payload_37 = mime_to_payload
+
+
+def mime_to_payload(part, part_id='0'):
+    node = _mime_to_payload_37(part, part_id)
+    try:
+        if not node.get('parts') and (node.get('body') or {}).get('attachmentId'):
+            mime = (node.get('mimeType') or '').lower()
+            fname = (node.get('filename') or '').lower()
+            if mime in ('application/xml', 'text/xml') or fname.endswith('.xml'):
+                node['xr'] = _er.ist_e_rechnung(part.get_payload(decode=True) or b'')
+    except Exception:
+        pass
+    return node
+
+
+_extract_attachments_37 = extract_attachments
+
+
+def extract_attachments(msg):
+    atts = _extract_attachments_37(msg)
+    try:
+        nodes = {p.get('partId'): p for p in walk_parts(msg.get('payload') or {})}
+        out = []
+        for a in atts:
+            if a.get('type') == XR:
+                n = nodes.get(a.get('att_id'))
+                if n is not None and n.get('xr') is False:
+                    continue
+                a['inline'] = False
+            out.append(a)
+        return out
+    except Exception:
+        return atts
+
+
+# ---- Zwischenspeicher, Seitenzahl, Drucken, Öffnen ------------------------------
+
+_cache_ok_37 = _cache_ok
+
+
+def _cache_ok(path, ftype):
+    if ftype == XR:
+        try:
+            if not os.path.exists(path) or os.path.getsize(path) == 0:
+                return False
+            with open(path, 'rb') as f:
+                return _er.ist_e_rechnung(f.read())
+        except Exception:
+            return False
+    return _cache_ok_37(path, ftype)
+
+
+_pages_of_37 = _pages_of
+
+
+def _pages_of(win, a):
+    if a.get('type') == XR:
+        try:
+            p = win.local_path(a) + '.lesbar.pdf'
+            if os.path.exists(p):
+                import pypdfium2 as pdfium
+                pdf = pdfium.PdfDocument(p)
+                try:
+                    return len(pdf)
+                finally:
+                    pdf.close()
+        except Exception:
+            pass
+        return None
+    return _pages_of_37(win, a)
+
+
+_print_files_37 = print_files
+
+
+def print_files(printer, files, auto_rotate=True, grayscale=False, header=None):
+    files = [(_xr_pdf(p), 'PDF') if t == XR else (p, t) for p, t in files]
+    return _print_files_37(printer, files, auto_rotate=auto_rotate, grayscale=grayscale, header=header)
+
+
+def _on_open_38(self, *_a):
+    items = self.target_items(prefer_checked=False)[:5]
+    if not items:
+        return
+
+    def done(paths):
+        for p, t in paths:
+            if t == XR:
+                try:
+                    p = _xr_pdf(p)
+                except Exception as e:
+                    QMessageBox.warning(self, APP_NAME, str(e))
+                    continue
+            QDesktopServices.openUrl(QUrl.fromLocalFile(p))
+
+    self.run_bg(lambda progress: self.fetch_files(items, progress), done)
+
+
+MainWindow.on_open = _on_open_38
+
+
+# ---- Filter-Kästchen „E-Rechnung“ ------------------------------------------------
+
+_init_38_orig = MainWindow.__init__
+
+
+def _init_38(self, *args, **kwargs):
+    _init_38_orig(self, *args, **kwargs)
+    try:
+        if XR not in self.cb_types:
+            last = self.cb_types.get('WEBP') or self.cb_types.get('PNG')
+            bar = last.parentWidget().layout()
+            cb = QCheckBox(_('E-Rechnung'))
+            cb.setToolTip(_('E-Rechnungen (XRechnung, ZUGFeRD-XML) anzeigen'))
+            cb.setChecked(bool(self.settings.get('type_' + XR, True)))
+            cb.stateChanged.connect(self.refresh_table)
+            self.cb_types[XR] = cb
+            bar.insertWidget(bar.indexOf(last) + 1, cb)
+        self.refresh_table()
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_38
+
+
+# ---- Selbsttest: E-Rechnung lesbar drucken ----------------------------------------
+
+_XR_TEST = """<?xml version="1.0" encoding="UTF-8"?>
+<ubl:Invoice xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+ xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+ xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+<cbc:ID>TEST-1</cbc:ID><cbc:IssueDate>2026-01-15</cbc:IssueDate><cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode><cbc:BuyerReference>04011000-12345-03</cbc:BuyerReference>
+<cac:AccountingSupplierParty><cac:Party><cac:PostalAddress><cbc:StreetName>Teststr. 1</cbc:StreetName>
+<cbc:CityName>Berlin</cbc:CityName><cbc:PostalZone>10115</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+<cac:PartyLegalEntity><cbc:RegistrationName>Muster GmbH äöü</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingSupplierParty>
+<cac:AccountingCustomerParty><cac:Party><cac:PostalAddress><cbc:CityName>Hamburg</cbc:CityName><cbc:PostalZone>20095</cbc:PostalZone>
+<cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+<cac:PartyLegalEntity><cbc:RegistrationName>Kunde KG</cbc:RegistrationName></cac:PartyLegalEntity></cac:Party></cac:AccountingCustomerParty>
+<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>DE02120300000000202051</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>
+<cac:TaxTotal><cbc:TaxAmount currencyID="EUR">19.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">100.00</cbc:TaxableAmount>
+<cbc:TaxAmount currencyID="EUR">19.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
+<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID="EUR">100.00</cbc:TaxExclusiveAmount>
+<cbc:TaxInclusiveAmount currencyID="EUR">119.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="EUR">119.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+<cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="HUR">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount>
+<cac:Item><cbc:Name>Beratung</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item>
+<cac:Price><cbc:PriceAmount currencyID="EUR">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>
+</ubl:Invoice>"""
+
+_selftest_37 = selftest
+
+
+def selftest(out_dir):
+    _selftest_37(out_dir)
+    zeile = ''
+    try:
+        import pypdfium2 as pdfium
+        xp = os.path.join(out_dir, '1_rechnung.xml')
+        with open(xp, 'w', encoding='utf-8') as f:
+            f.write(_XR_TEST)
+        pr = QPrinter(QPrinter.HighResolution)
+        pr.setOutputFormat(QPrinter.PdfFormat)
+        pr.setOutputFileName(os.path.join(out_dir, 'xrechnung.pdf'))
+        print_files(pr, [(xp, XR)], grayscale=True, header=['Test'])
+        n = len(pdfium.PdfDocument(os.path.join(out_dir, 'xrechnung.pdf')))
+        zeile = 'xrechnung ok, seiten=%d' % n
+    except Exception:
+        zeile = 'xrechnung FEHLER\n' + traceback.format_exc()
+    with open(os.path.join(out_dir, 'selbsttest.txt'), 'a', encoding='utf-8') as f:
+        f.write('\n' + zeile)
 
 
 if __name__ == "__main__":
