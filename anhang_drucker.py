@@ -8488,5 +8488,49 @@ def _on_logout_395(self):
 
 MainWindow.on_logout = _on_logout_395
 
+
+# ---- 3.9.5: Erklärung zu „Druckdialog anzeigen“ ------------------------------------
+
+_TIP_DIALOG_395 = ('Öffnet vor jedem Druck das Druckfenster von Windows. Dort können Sie z. B. Seitenbereich, '
+                   'Papierfach, Papierformat oder Druckqualität einstellen.\n'
+                   'Ohne Haken wird sofort mit Drucker, Kopien, Farbe und Beidseitig aus der Leiste unten gedruckt.')
+_V395_TR[_TIP_DIALOG_395] = {
+    'en': 'Opens the Windows print dialog before every print job. There you can set e.g. page range, paper tray, paper size or print quality.\nUnticked, printing starts right away with the printer, copies, colour and duplex settings from the bar below.',
+    'fr': "Ouvre la fenêtre d'impression de Windows avant chaque impression. Vous pouvez y régler p. ex. les pages, le bac, le format du papier ou la qualité.\nSans coche, l'impression démarre aussitôt avec l'imprimante, les copies, la couleur et le recto verso de la barre ci-dessous.",
+    'es': 'Abre el cuadro de impresión de Windows antes de cada impresión. Allí puede ajustar, p. ej., el intervalo de páginas, la bandeja, el tamaño del papel o la calidad.\nSin marcar, se imprime de inmediato con la impresora, las copias, el color y la impresión a doble cara de la barra inferior.',
+    'it': 'Apre la finestra di stampa di Windows prima di ogni stampa. Lì si possono impostare ad es. intervallo di pagine, cassetto, formato carta o qualità.\nSenza spunta si stampa subito con stampante, copie, colore e fronte/retro della barra in basso.',
+    'pt': 'Abre a janela de impressão do Windows antes de cada impressão. Aí pode definir, p. ex., intervalo de páginas, tabuleiro, formato do papel ou qualidade.\nSem visto, imprime logo com a impressora, cópias, cor e frente e verso da barra abaixo.',
+    'nl': 'Opent vóór elke afdruk het afdrukvenster van Windows. Daar kunt u bijv. paginabereik, papierlade, papierformaat of afdrukkwaliteit instellen.\nZonder vinkje wordt direct afgedrukt met printer, kopieën, kleur en dubbelzijdig uit de balk hieronder.',
+    'pl': 'Przed każdym drukowaniem otwiera okno drukowania systemu Windows. Można tam ustawić np. zakres stron, podajnik, format papieru lub jakość.\nBez zaznaczenia drukowanie rusza od razu z drukarką, kopiami, kolorem i dwustronnością z paska poniżej.',
+    'ru': 'Перед каждой печатью открывает окно печати Windows. Там можно задать, например, диапазон страниц, лоток, формат бумаги или качество.\nБез отметки печать начинается сразу с принтером, копиями, цветом и двусторонней печатью из панели ниже.',
+    'tr': 'Her yazdırmadan önce Windows yazdırma penceresini açar. Orada ör. sayfa aralığı, kâğıt tepsisi, kâğıt boyutu veya baskı kalitesi ayarlanabilir.\nİşaretsizse, aşağıdaki çubuktaki yazıcı, kopya, renk ve çift taraflı ayarlarıyla hemen yazdırılır.',
+}
+try:
+    for _lang, _txt in _V395_TR[_TIP_DIALOG_395].items():
+        sprachen.TR.setdefault(_lang, {}).setdefault(_TIP_DIALOG_395, _txt)
+except Exception:
+    pass
+
+
+_init_395b_prev = MainWindow.__init__
+
+
+def _init_395b(self, *args, **kwargs):
+    _init_395b_prev(self, *args, **kwargs)
+    try:
+        tip = _(_TIP_DIALOG_395)
+        self.cb_dialog.setToolTip(tip)
+        m = getattr(self, 'menu_options', None)
+        if m is not None:
+            for a in m.actions():
+                if a.text() == self.cb_dialog.text():
+                    a.setToolTip(tip)
+                    a.setStatusTip(tip)
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_395b
+
 if __name__ == "__main__":
     main()
