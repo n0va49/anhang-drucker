@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.9.3"
+APP_VERSION = "3.9.4"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -368,6 +368,38 @@ def _imap_quote(name):
     return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+# Anbieter, deren App-Passwörter mit Leerzeichen angezeigt werden (z. B. „abcd efgh ijkl mnop“)
+_APP_PW_HOSTS = ("imap.gmail.com", "imap.mail.yahoo.com", "imap.mail.me.com", "imap.aol.com")
+
+
+def _clean_login(host, user, password):
+    """Entfernt unsichtbare Zeichen, die beim Kopieren von E-Mail-Adresse oder
+    App-Passwort leicht mitkommen (Leerzeichen am Anfang/Ende, Zeilenumbrüche,
+    geschützte Leerzeichen). Gmail lehnt solche Anmeldungen sonst mit
+    „Failed to parse your command“ ab."""
+    ws = "\u00a0\u2007\u202f\u200b\ufeff"
+    user = "".join(ch for ch in (user or "") if ch not in ws).strip()
+    pw = (password or "").replace("\r", "").replace("\n", "").replace("\t", "")
+    for ch in ws:
+        pw = pw.replace(ch, " " if ch in "\u00a0\u2007\u202f" else "")
+    pw = pw.strip()
+    compact = pw.replace(" ", "")
+    if (host or "").lower() in _APP_PW_HOSTS and len(compact) == 16 and compact.isalnum():
+        pw = compact
+    return user, pw
+
+
+def _imap_login(conn, user, password):
+    """LOGIN mit korrekt gequoteter Adresse; bei Umlauten o. Ä. im Passwort
+    AUTHENTICATE PLAIN (UTF-8), weil LOGIN nur ASCII erlaubt."""
+    try:
+        (user + password).encode("ascii")
+    except UnicodeEncodeError:
+        cred = ("\0" + user + "\0" + password).encode("utf-8")
+        return conn.authenticate("PLAIN", lambda _resp: cred)
+    return conn.login(_imap_quote(user), password)
+
+
 def mime_to_payload(part, part_id="0"):
     """Wandelt eine email.message in das Gmail-API-Format um, das der Rest des
     Programms versteht. Text wird direkt mitgeliefert, Dateien bekommen eine
@@ -453,8 +485,9 @@ class ImapMail:
                 conn.starttls(ssl_context=ctx)
         except (socket.gaierror, OSError, imaplib.IMAP4.error) as e:
             raise RuntimeError(_("Server {server} nicht erreichbar ({fehler}).").format(server=f"{host}:{port}", fehler=e))
+        user, password = _clean_login(host, user, password)
         try:
-            conn.login(user, password)
+            _imap_login(conn, user, password)
         except imaplib.IMAP4.error as e:
             raise RuntimeError(
                 _("Anmeldung abgelehnt. Bitte E-Mail-Adresse und Passwort prüfen. Bei Gmail, Yahoo, iCloud "
