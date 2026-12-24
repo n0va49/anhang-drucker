@@ -7835,5 +7835,367 @@ def _init_391(self, *args, **kwargs):
 
 MainWindow.__init__ = _init_391
 
+
+# ===========================================================================
+# PrintPilot Mail 3.9.1 – Bedienung
+#  1 Farbwahl (Farbe/Schwarzweiß) wird gespeichert
+#  2 einheitliche Begriffe: „Aus Liste entfernen“, „Angehakte drucken“
+#  3 Tastenkürzel: Strg+P, F5, Strg+F, Leertaste
+#  4 Druckleiste: selten benutzte Optionen im Menü „Optionen ▾“
+#  5 Menü „Datei“: ein Eintrag „E-Mail-Konten verwalten …“
+#  6 Spalte „Konto“ nur bei mehreren Postfächern
+#  7 Hinweistext bei leerer Liste
+#  8 Rückfrage vor großen Druckaufträgen
+# ===========================================================================
+from PySide6.QtWidgets import QToolButton as _QToolButton391
+
+_V391_TR = {
+    'Optionen': {'en': 'Options', 'fr': 'Options', 'es': 'Opciones', 'it': 'Opzioni', 'pt': 'Opções', 'nl': 'Opties',
+                 'pl': 'Opcje', 'ru': 'Параметры', 'tr': 'Seçenekler'},
+    'Weitere Druckoptionen': {'en': 'More print options', 'fr': "Autres options d'impression", 'es': 'Más opciones de impresión',
+                              'it': 'Altre opzioni di stampa', 'pt': 'Mais opções de impressão', 'nl': 'Meer afdrukopties',
+                              'pl': 'Więcej opcji drukowania', 'ru': 'Другие параметры печати', 'tr': 'Diğer yazdırma seçenekleri'},
+    'E-Mail-Konten verwalten …': {'en': 'Manage e-mail accounts …', 'fr': 'Gérer les comptes e-mail …',
+                                  'es': 'Administrar cuentas de correo …', 'it': 'Gestisci account e-mail …',
+                                  'pt': 'Gerir contas de e-mail …', 'nl': 'E-mailaccounts beheren …',
+                                  'pl': 'Zarządzaj kontami e-mail …', 'ru': 'Управление почтовыми ящиками …',
+                                  'tr': 'E-posta hesaplarını yönet …'},
+    'Strg': {'en': 'Ctrl', 'fr': 'Ctrl', 'es': 'Ctrl', 'it': 'Ctrl', 'pt': 'Ctrl', 'nl': 'Ctrl', 'pl': 'Ctrl', 'ru': 'Ctrl', 'tr': 'Ctrl'},
+    'Noch kein E-Mail-Konto verbunden.\nOben rechts auf „Anmelden“ oder „E-Mail-Konten …“ klicken.': {
+        'en': 'No e-mail account connected yet.\nClick “Sign in” or “Email accounts …” at the top right.',
+        'fr': "Aucun compte e-mail connecté.\nCliquez en haut à droite sur « Se connecter » ou « Comptes e-mail … ».",
+        'es': 'Todavía no hay ninguna cuenta de correo conectada.\nHaga clic arriba a la derecha en «Iniciar sesión» o «Cuentas de correo …».',
+        'it': 'Nessun account e-mail collegato.\nFare clic in alto a destra su «Accedi» o «Account e-mail …».',
+        'pt': 'Ainda não há nenhuma conta de e-mail ligada.\nClique em cima à direita em «Iniciar sessão» ou «Contas de e-mail …».',
+        'nl': 'Nog geen e-mailaccount gekoppeld.\nKlik rechtsboven op „Aanmelden” of „E-mailaccounts …”.',
+        'pl': 'Nie połączono jeszcze konta e-mail.\nKliknij w prawym górnym rogu „Zaloguj” lub „Konta e-mail …”.',
+        'ru': 'Почтовый ящик ещё не подключён.\nНажмите справа вверху «Войти» или «Почтовые ящики …».',
+        'tr': 'Henüz bağlı e-posta hesabı yok.\nSağ üstte “Giriş yap” veya “E-posta hesapları …” düğmesine tıklayın.'},
+    'Keine Anhänge im gewählten Zeitraum.\nZeitraum vergrößern oder E-Mails jetzt abrufen (F5).': {
+        'en': 'No attachments in the selected period.\nExtend the period or fetch e-mails now (F5).',
+        'fr': 'Aucune pièce jointe sur la période choisie.\nAllongez la période ou relevez les e-mails maintenant (F5).',
+        'es': 'No hay adjuntos en el periodo elegido.\nAmplíe el periodo o recupere los correos ahora (F5).',
+        'it': 'Nessun allegato nel periodo scelto.\nAmpliare il periodo o scaricare ora le e-mail (F5).',
+        'pt': 'Não há anexos no período escolhido.\nAlargue o período ou obtenha os e-mails agora (F5).',
+        'nl': 'Geen bijlagen in de gekozen periode.\nVergroot de periode of haal de e-mails nu op (F5).',
+        'pl': 'Brak załączników w wybranym okresie.\nWydłuż okres lub pobierz e-maile teraz (F5).',
+        'ru': 'За выбранный период вложений нет.\nУвеличьте период или получите письма сейчас (F5).',
+        'tr': 'Seçilen dönemde ek yok.\nDönemi uzatın veya e-postaları şimdi alın (F5).'},
+    'Keine Anhänge passen zu Suche und Filter.\nSuchfeld leeren oder weitere Dateitypen anhaken.': {
+        'en': 'No attachments match the search and filters.\nClear the search box or tick more file types.',
+        'fr': 'Aucune pièce jointe ne correspond à la recherche et aux filtres.\nVidez le champ de recherche ou cochez d\'autres types de fichiers.',
+        'es': 'Ningún adjunto coincide con la búsqueda y los filtros.\nVacíe el campo de búsqueda o marque más tipos de archivo.',
+        'it': 'Nessun allegato corrisponde alla ricerca e ai filtri.\nSvuotare il campo di ricerca o selezionare altri tipi di file.',
+        'pt': 'Nenhum anexo corresponde à pesquisa e aos filtros.\nLimpe o campo de pesquisa ou marque mais tipos de ficheiro.',
+        'nl': 'Geen bijlagen passen bij zoekopdracht en filters.\nMaak het zoekveld leeg of vink meer bestandstypen aan.',
+        'pl': 'Żaden załącznik nie pasuje do wyszukiwania i filtrów.\nWyczyść pole wyszukiwania lub zaznacz więcej typów plików.',
+        'ru': 'Нет вложений, подходящих под поиск и фильтры.\nОчистите поле поиска или отметьте больше типов файлов.',
+        'tr': 'Arama ve filtrelerle eşleşen ek yok.\nArama kutusunu temizleyin veya daha fazla dosya türü işaretleyin.'},
+    'Wirklich {n} Anhänge mit insgesamt {seiten} Seiten drucken?': {
+        'en': 'Really print {n} attachments with {seiten} pages in total?',
+        'fr': 'Vraiment imprimer {n} pièces jointes, soit {seiten} pages au total ?',
+        'es': '¿Imprimir realmente {n} adjuntos con {seiten} páginas en total?',
+        'it': 'Stampare davvero {n} allegati per un totale di {seiten} pagine?',
+        'pt': 'Imprimir mesmo {n} anexos com {seiten} páginas no total?',
+        'nl': 'Echt {n} bijlagen met in totaal {seiten} pagina\'s afdrukken?',
+        'pl': 'Na pewno wydrukować {n} załączników, łącznie {seiten} stron?',
+        'ru': 'Действительно напечатать вложения ({n}), всего страниц: {seiten}?',
+        'tr': 'Toplam {seiten} sayfalık {n} ek gerçekten yazdırılsın mı?'},
+    'Wirklich {n} Anhänge mit mindestens {seiten} Seiten drucken?': {
+        'en': 'Really print {n} attachments with at least {seiten} pages?',
+        'fr': 'Vraiment imprimer {n} pièces jointes, soit au moins {seiten} pages ?',
+        'es': '¿Imprimir realmente {n} adjuntos con al menos {seiten} páginas?',
+        'it': 'Stampare davvero {n} allegati con almeno {seiten} pagine?',
+        'pt': 'Imprimir mesmo {n} anexos com pelo menos {seiten} páginas?',
+        'nl': 'Echt {n} bijlagen met minstens {seiten} pagina\'s afdrukken?',
+        'pl': 'Na pewno wydrukować {n} załączników, co najmniej {seiten} stron?',
+        'ru': 'Действительно напечатать вложения ({n}), не менее {seiten} страниц?',
+        'tr': 'En az {seiten} sayfalık {n} ek gerçekten yazdırılsın mı?'},
+    'Tastenkürzel': {'en': 'Keyboard shortcuts', 'fr': 'Raccourcis clavier', 'es': 'Atajos de teclado', 'it': 'Scorciatoie da tastiera',
+                     'pt': 'Atalhos de teclado', 'nl': 'Sneltoetsen', 'pl': 'Skróty klawiaturowe', 'ru': 'Сочетания клавиш', 'tr': 'Klavye kısayolları'},
+}
+try:
+    for _de, _tr in _V391_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+_V391_MANUAL = {
+    'de': ['Strg+P: angehakte Anhänge drucken · F5: E-Mails abrufen · Strg+F: Suchfeld',
+           'Leertaste: markierte Zeilen an- bzw. abhaken · Entf: aus der Liste entfernen · F1: diese Anleitung'],
+    'en': ['Ctrl+P: print ticked attachments · F5: fetch e-mails · Ctrl+F: search box',
+           'Space: tick or untick the selected rows · Del: remove from the list · F1: this manual'],
+    'fr': ['Ctrl+P : imprimer les pièces jointes cochées · F5 : relever les e-mails · Ctrl+F : champ de recherche',
+           'Espace : cocher ou décocher les lignes sélectionnées · Suppr : retirer de la liste · F1 : ce mode d\'emploi'],
+    'es': ['Ctrl+P: imprimir los adjuntos marcados · F5: recuperar correos · Ctrl+F: campo de búsqueda',
+           'Espacio: marcar o desmarcar las filas seleccionadas · Supr: quitar de la lista · F1: este manual'],
+    'it': ['Ctrl+P: stampa gli allegati selezionati · F5: scarica le e-mail · Ctrl+F: campo di ricerca',
+           'Spazio: seleziona o deseleziona le righe evidenziate · Canc: rimuovi dall\'elenco · F1: questo manuale'],
+    'pt': ['Ctrl+P: imprimir os anexos marcados · F5: obter e-mails · Ctrl+F: campo de pesquisa',
+           'Espaço: marcar ou desmarcar as linhas selecionadas · Del: remover da lista · F1: este manual'],
+    'nl': ['Ctrl+P: aangevinkte bijlagen afdrukken · F5: e-mails ophalen · Ctrl+F: zoekveld',
+           'Spatie: geselecteerde rijen aan- of uitvinken · Del: uit de lijst verwijderen · F1: deze handleiding'],
+    'pl': ['Ctrl+P: drukuj zaznaczone załączniki · F5: pobierz e-maile · Ctrl+F: pole wyszukiwania',
+           'Spacja: zaznacz lub odznacz wybrane wiersze · Del: usuń z listy · F1: ta instrukcja'],
+    'ru': ['Ctrl+P: напечатать отмеченные вложения · F5: получить письма · Ctrl+F: поле поиска',
+           'Пробел: отметить или снять отметку у выделенных строк · Del: убрать из списка · F1: это руководство'],
+    'tr': ['Ctrl+P: işaretli ekleri yazdır · F5: e-postaları al · Ctrl+F: arama kutusu',
+           'Boşluk: seçili satırları işaretle veya işareti kaldır · Del: listeden kaldır · F1: bu kılavuz'],
+}
+try:
+    for _l, _b in _V391_MANUAL.items():
+        if _l in sprachen.MANUAL:
+            sprachen.MANUAL[_l].append((_V391_TR['Tastenkürzel'].get(_l, 'Tastenkürzel'), _b))
+except Exception:
+    traceback.print_exc()
+
+_BIG_PAGES = 30
+_BIG_ITEMS = 20
+
+
+def _key_text(seq):
+    return seq.replace('Ctrl', _('Strg'))
+
+
+def _with_key(widget, seq):
+    tip = widget.toolTip() or widget.text().replace('&', '')
+    if seq not in tip and _key_text(seq) not in tip:
+        widget.setToolTip(f'{tip} ({_key_text(seq)})')
+
+
+def _multi_accounts():
+    try:
+        return any(_extra_configured(n) for n in range(2, MAX_ACCOUNTS + 1))
+    except Exception:
+        return False
+
+
+def _update_konto_col(win):
+    col = getattr(win, '_konto_col', None)
+    if col is None:
+        return
+    try:
+        win.table.setColumnHidden(col, not _multi_accounts())
+    except Exception:
+        pass
+
+
+def _update_empty_hint(win):
+    lbl = getattr(win, '_empty_hint', None)
+    if lbl is None:
+        return
+    t = win.table
+    if t.rowCount() > 0:
+        lbl.hide()
+        return
+    g = getattr(win, 'gmail', None)
+    connected = bool(g is not None and getattr(g, 'connected', False))
+    if not connected and not getattr(win, 'all_items', None):
+        txt = _('Noch kein E-Mail-Konto verbunden.\nOben rechts auf „Anmelden“ oder „E-Mail-Konten …“ klicken.')
+    elif getattr(win, 'all_items', None):
+        txt = _('Keine Anhänge passen zu Suche und Filter.\nSuchfeld leeren oder weitere Dateitypen anhaken.')
+    else:
+        txt = _('Keine Anhänge im gewählten Zeitraum.\nZeitraum vergrößern oder E-Mails jetzt abrufen (F5).')
+    lbl.setText(txt)
+    pal = lbl.palette()
+    pal.setColor(QPalette.WindowText, t.palette().color(QPalette.PlaceholderText))
+    lbl.setPalette(pal)
+    vp = t.viewport()
+    lbl.setGeometry(0, 0, vp.width(), vp.height())
+    lbl.show()
+    lbl.raise_()
+
+
+_refresh_table_391_prev = MainWindow.refresh_table
+
+
+def _refresh_table_391(self, *args, **kwargs):
+    res = _refresh_table_391_prev(self, *args, **kwargs)
+    try:
+        _update_konto_col(self)
+        _update_empty_hint(self)
+    except Exception:
+        traceback.print_exc()
+    return res
+
+
+MainWindow.refresh_table = _refresh_table_391
+
+
+class _ViewportWatcher(QObject):
+    def __init__(self, win):
+        super().__init__(win)
+        self.win = win
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == ev.Type.Resize:
+            QTimer.singleShot(0, lambda: _update_empty_hint(self.win))
+        return False
+
+
+def _toggle_selected(win):
+    t = win.table
+    rows = sorted({i.row() for i in t.selectedIndexes()})
+    if not rows and t.currentRow() >= 0:
+        rows = [t.currentRow()]
+    its = [t.item(r, 0) for r in rows if t.item(r, 0) is not None]
+    if not its:
+        return
+    new = Qt.Unchecked if all(it.checkState() == Qt.Checked for it in its) else Qt.Checked
+    for it in its:
+        it.setCheckState(new)
+
+
+def _refresh_shortcut(win):
+    b = getattr(win, 'btn_refresh', None)
+    if b is None or b.isEnabled():
+        win.on_refresh()
+
+
+_on_print_391_prev = MainWindow.on_print
+
+
+def _on_print_391(self, *args, **kwargs):
+    try:
+        items = self.target_items()
+        if len(items) > 1:
+            total, unknown = 0, False
+            for a in items:
+                n = None
+                try:
+                    n = _pages_of(self, a)
+                except Exception:
+                    n = None
+                if n:
+                    total += int(n)
+                else:
+                    total += 1
+                    unknown = True
+            if total >= _BIG_PAGES or len(items) >= _BIG_ITEMS:
+                txt = (_('Wirklich {n} Anhänge mit mindestens {seiten} Seiten drucken?') if unknown
+                       else _('Wirklich {n} Anhänge mit insgesamt {seiten} Seiten drucken?')).format(n=len(items), seiten=total)
+                if QMessageBox.question(self, APP_NAME, txt, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                    self.status(_('Drucken abgebrochen.'))
+                    return
+    except Exception:
+        traceback.print_exc()
+    return _on_print_391_prev(self, *args, **kwargs)
+
+
+MainWindow.on_print = _on_print_391
+
+_save_settings_391_prev = MainWindow.save_settings
+
+
+def _save_settings_391(self, *args, **kwargs):
+    cmb = getattr(self, 'cmb_color', None)
+    if cmb is not None:
+        self.settings['druck_farbe'] = cmb.currentIndex()
+    return _save_settings_391_prev(self, *args, **kwargs)
+
+
+MainWindow.save_settings = _save_settings_391
+
+_init_391b_orig = MainWindow.__init__
+
+
+def _init_391b(self, *args, **kwargs):
+    _init_391b_orig(self, *args, **kwargs)
+    # 1 Farbwahl merken
+    try:
+        idx = int(self.settings.get('druck_farbe', 0) or 0)
+        self.cmb_color.setCurrentIndex(idx if idx in (0, 1) else 0)
+        self.cmb_color.currentIndexChanged.connect(lambda _i: self.save_settings())
+    except Exception:
+        traceback.print_exc()
+    # 2 Begriffe
+    try:
+        self.btn_delete.setText(_('Aus Liste entfernen'))
+        self.btn_print.setText(_('Angehakte drucken'))
+        for act in self.table.actions():
+            if act.text() == _('Aus Liste entfernen'):
+                try:
+                    act.triggered.disconnect()
+                except Exception:
+                    pass
+                act.triggered.connect(lambda _c=False: self.on_delete(prefer_selection=True))
+    except Exception:
+        traceback.print_exc()
+    # 3 Tastenkürzel
+    try:
+        sc = QShortcut(QKeySequence('Ctrl+P'), self)
+        sc.activated.connect(self.on_print)
+        _with_key(self.btn_print, 'Ctrl+P')
+        sc = QShortcut(QKeySequence(Qt.Key_F5), self)
+        sc.activated.connect(lambda: _refresh_shortcut(self))
+        _with_key(self.btn_refresh, 'F5')
+        sc = QShortcut(QKeySequence('Ctrl+F'), self)
+        sc.activated.connect(lambda: (self.ed_search.setFocus(), self.ed_search.selectAll()))
+        self.ed_search.setPlaceholderText(self.ed_search.placeholderText().rstrip(' .…') + f' … ({_key_text("Ctrl+F")})'
+                                          if self.ed_search.placeholderText() else '')
+        sc = QShortcut(QKeySequence(Qt.Key_Space), self.table)
+        sc.setContext(Qt.WidgetWithChildrenShortcut)
+        sc.activated.connect(lambda: _toggle_selected(self))
+    except Exception:
+        traceback.print_exc()
+    # 4 Optionen-Menü in der Druckleiste
+    try:
+        lay = self.btn_print.parentWidget().layout()
+        btn = _QToolButton391()
+        btn.setText(_('Optionen') + ' ')
+        btn.setToolTip(_('Weitere Druckoptionen'))
+        btn.setPopupMode(_QToolButton391.InstantPopup)
+        btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        menu = QMenu(btn)
+        for cb in (getattr(self, 'cb_header_print', None), self.cb_dialog):
+            if cb is None:
+                continue
+            a = QAction(cb.text(), menu)
+            a.setCheckable(True)
+            a.setChecked(cb.isChecked())
+            a.setToolTip(cb.toolTip())
+            a.toggled.connect(cb.setChecked)
+            cb.toggled.connect(a.setChecked)
+            menu.addAction(a)
+            cb.hide()
+        menu.setToolTipsVisible(True)
+        btn.setMenu(menu)
+        self.btn_options = btn
+        anchor = getattr(self, 'btn_ablage', None) or self.btn_print
+        lay.insertWidget(lay.indexOf(anchor), btn)
+    except Exception:
+        traceback.print_exc()
+    # 5 Menü „Datei“: ein Eintrag für die Konten
+    try:
+        for m in self.menuBar().actions():
+            menu = m.menu()
+            if menu is None or m.text() != _('&Datei'):
+                continue
+            for a in list(menu.actions()):
+                if a.text() == _('E-Mail-Konto einrichten …'):
+                    menu.removeAction(a)
+                elif a.text() == _('E-Mail-Konten …'):
+                    a.setText(_('E-Mail-Konten verwalten …'))
+    except Exception:
+        traceback.print_exc()
+    # 6 + 7 Spalte „Konto“, Hinweis bei leerer Liste
+    try:
+        lbl = QLabel(self.table.viewport())
+        lbl.setAlignment(Qt.AlignCenter)
+        lbl.setWordWrap(True)
+        lbl.setStyleSheet('font-size: 11pt; background: transparent;')
+        lbl.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._empty_hint = lbl
+        self._vp_watch = _ViewportWatcher(self)
+        self.table.viewport().installEventFilter(self._vp_watch)
+        _update_konto_col(self)
+        _update_empty_hint(self)
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_391b
+
 if __name__ == "__main__":
     main()
