@@ -7777,6 +7777,43 @@ def selftest(out_dir):
 # ===========================================================================
 from PySide6.QtWidgets import QStyledItemDelegate as _QStyledItemDelegate, QStyle as _QStyle, QStyleOptionViewItem as _QSOVI
 from PySide6.QtGui import QPen as _QPen391, QPainterPath as _QPainterPath391
+from PySide6.QtWidgets import QProxyStyle
+from PySide6.QtCore import QPointF
+
+
+def _draw_check391(painter, rect, state, palette, enabled=True):
+    """Gut sichtbares Auswahl-Kästchen (hell und dunkel). state: Qt.CheckState."""
+    dark = palette.base().color().lightness() < 128 or palette.window().color().lightness() < 128
+    size = max(12, min(rect.width(), rect.height(), 18))
+    r = QRectF(rect.center().x() - size / 2 + 0.5, rect.center().y() - size / 2 + 0.5, size - 1, size - 1)
+    blue = QColor('#1a73e8')
+    painter.save()
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    if not enabled:
+        painter.setOpacity(0.45)
+    if state != Qt.Unchecked:
+        painter.setPen(_QPen391(blue, 1.2))
+        painter.setBrush(blue)
+    else:
+        painter.setPen(_QPen391(QColor('#b0b8c4') if dark else QColor('#6b7280'), 1.6))
+        painter.setBrush(QColor('#2b2f36') if dark else QColor('#ffffff'))
+    painter.drawRoundedRect(r, 3, 3)
+    if state != Qt.Unchecked:
+        pen = _QPen391(QColor('#ffffff'), max(1.8, size / 8))
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        if state == Qt.PartiallyChecked:
+            painter.drawLine(QPointF(r.left() + r.width() * 0.28, r.center().y()),
+                             QPointF(r.right() - r.width() * 0.28, r.center().y()))
+        else:
+            path = _QPainterPath391()
+            path.moveTo(r.left() + r.width() * 0.22, r.top() + r.height() * 0.52)
+            path.lineTo(r.left() + r.width() * 0.42, r.top() + r.height() * 0.72)
+            path.lineTo(r.left() + r.width() * 0.78, r.top() + r.height() * 0.30)
+            painter.drawPath(path)
+    painter.restore()
 
 
 class _TableDelegate391(_QStyledItemDelegate):
@@ -7792,33 +7829,38 @@ class _TableDelegate391(_QStyledItemDelegate):
         widget = opt.widget
         style = widget.style() if widget is not None else QApplication.style()
         box = style.subElementRect(_QStyle.SE_ItemViewItemCheckIndicator, opt, widget)
-        checked = opt.checkState == Qt.Checked
+        state = opt.checkState
         opt.features &= ~_QSOVI.HasCheckIndicator
         style.drawControl(_QStyle.CE_ItemViewItem, opt, painter, widget)
-        dark = opt.palette.base().color().lightness() < 128
-        size = max(14, min(box.width(), box.height(), 18))
-        r = QRectF(box.center().x() - size / 2 + 0.5, box.center().y() - size / 2 + 0.5, size - 1, size - 1)
-        painter.save()
-        painter.setRenderHint(QPainter.Antialiasing, True)
-        if checked:
-            painter.setPen(_QPen391(QColor('#1a73e8'), 1.2))
-            painter.setBrush(QColor('#1a73e8'))
-        else:
-            painter.setPen(_QPen391(QColor('#b0b8c4') if dark else QColor('#6b7280'), 1.6))
-            painter.setBrush(QColor('#2b2f36') if dark else QColor('#ffffff'))
-        painter.drawRoundedRect(r, 3, 3)
-        if checked:
-            path = _QPainterPath391()
-            path.moveTo(r.left() + r.width() * 0.22, r.top() + r.height() * 0.52)
-            path.lineTo(r.left() + r.width() * 0.42, r.top() + r.height() * 0.72)
-            path.lineTo(r.left() + r.width() * 0.78, r.top() + r.height() * 0.30)
-            pen = _QPen391(QColor('#ffffff'), max(1.8, size / 8))
-            pen.setCapStyle(Qt.RoundCap)
-            pen.setJoinStyle(Qt.RoundJoin)
-            painter.setPen(pen)
-            painter.setBrush(Qt.NoBrush)
-            painter.drawPath(path)
-        painter.restore()
+        _draw_check391(painter, box, state, opt.palette, bool(opt.state & _QStyle.State_Enabled))
+
+
+class _CheckStyle391(QProxyStyle):
+    """Fusion mit gut sichtbaren Kästchen für alle Checkboxen und Menü-Häkchen."""
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        if element in (_QStyle.PE_IndicatorCheckBox, _QStyle.PE_IndicatorItemViewItemCheck):
+            st = option.state
+            state = (Qt.PartiallyChecked if st & _QStyle.State_NoChange else
+                     Qt.Checked if st & _QStyle.State_On else Qt.Unchecked)
+            _draw_check391(painter, option.rect, state, option.palette, bool(st & _QStyle.State_Enabled))
+            if st & _QStyle.State_HasFocus and widget is not None and element == _QStyle.PE_IndicatorCheckBox:
+                pass
+            return
+        return super().drawPrimitive(element, option, painter, widget)
+
+
+_apply_appearance_391 = apply_appearance
+
+
+def apply_appearance(app, settings):
+    res = _apply_appearance_391(app, settings)
+    try:
+        if not isinstance(app.style(), _CheckStyle391):
+            app.setStyle(_CheckStyle391('Fusion'))
+    except Exception:
+        traceback.print_exc()
+    return res
 
 
 _init_391_orig = MainWindow.__init__
