@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.9.4"
+APP_VERSION = "3.9.5"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -8356,6 +8356,137 @@ def _accounts_init_392(self, *args, **kwargs):
 
 
 AccountsDialog.__init__ = _accounts_init_392
+
+
+# ---- 3.9.5: Spalte „Betreff“ in der Breite veränderbar -------------------------------
+#  Bisher war „Betreff“ auf „Strecken“ gestellt und ließ sich nicht mit der Maus
+#  ziehen. Jetzt sind alle Spalten frei einstellbar; die letzte sichtbare Spalte
+#  füllt den restlichen Platz, damit rechts keine Lücke bleibt.
+
+_COL_BETREFF = 3
+_W_BETREFF = 300
+
+
+def _fix_header_395(win):
+    t = win.table
+    hh = t.horizontalHeader()
+    w = t.columnWidth(_COL_BETREFF)
+    hh.setSectionResizeMode(_COL_BETREFF, QHeaderView.Interactive)
+    for c in range(t.columnCount()):
+        if c != 0 and hh.sectionResizeMode(c) == QHeaderView.Stretch:
+            hh.setSectionResizeMode(c, QHeaderView.Interactive)
+    hh.setStretchLastSection(True)
+    hh.setMinimumSectionSize(max(hh.minimumSectionSize(), 40))
+    if w < 120 or w > 900:
+        w = _W_BETREFF
+    t.setColumnWidth(_COL_BETREFF, w)
+
+
+_init_395_prev = MainWindow.__init__
+
+
+def _init_395(self, *args, **kwargs):
+    _init_395_prev(self, *args, **kwargs)
+    try:
+        _fix_header_395(self)
+        self._hdr_save_timer = QTimer(self)
+        self._hdr_save_timer.setSingleShot(True)
+        self._hdr_save_timer.setInterval(600)
+        self._hdr_save_timer.timeout.connect(self.save_settings)
+        self.table.horizontalHeader().sectionResized.connect(
+            lambda *_a: self._hdr_save_timer.start())
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_395
+
+
+# ---- 3.9.5: „Abmelden“ trennt alle E-Mail-Konten vollständig --------------------------
+#  Bisher wurde nur das Passwort gelöscht; Adresse und Server blieben stehen, und unter
+#  „E-Mail-Konten“ erschien das Hauptkonto weiter als eingerichtet.
+
+_V395_TR = {
+    'Wirklich abmelden?\n\nAlle E-Mail-Konten werden getrennt und die gespeicherten Zugangsdaten gelöscht. Die Anhang-Liste und bereits abgelegte Dateien bleiben erhalten.': {
+        'en': 'Really sign out?\n\nAll e-mail accounts will be disconnected and the saved credentials deleted. The attachment list and files already filed are kept.',
+        'fr': 'Vraiment se déconnecter ?\n\nTous les comptes e-mail seront déconnectés et les identifiants enregistrés supprimés. La liste des pièces jointes et les fichiers déjà classés sont conservés.',
+        'es': '¿Cerrar sesión de verdad?\n\nSe desconectarán todas las cuentas de correo y se borrarán las credenciales guardadas. La lista de adjuntos y los archivos ya archivados se conservan.',
+        'it': 'Disconnettersi davvero?\n\nTutti gli account e-mail verranno scollegati e le credenziali salvate eliminate. L\'elenco degli allegati e i file già archiviati restano.',
+        'pt': 'Terminar sessão mesmo?\n\nTodas as contas de e-mail serão desligadas e as credenciais guardadas eliminadas. A lista de anexos e os ficheiros já arquivados mantêm-se.',
+        'nl': 'Echt afmelden?\n\nAlle e-mailaccounts worden losgekoppeld en de opgeslagen inloggegevens verwijderd. De bijlagenlijst en al gearchiveerde bestanden blijven bewaard.',
+        'pl': 'Na pewno wylogować?\n\nWszystkie konta e-mail zostaną odłączone, a zapisane dane logowania usunięte. Lista załączników i już zarchiwizowane pliki pozostaną.',
+        'ru': 'Действительно выйти?\n\nВсе почтовые учётные записи будут отключены, а сохранённые данные для входа удалены. Список вложений и уже сохранённые файлы останутся.',
+        'tr': 'Gerçekten oturum kapatılsın mı?\n\nTüm e-posta hesaplarının bağlantısı kesilir ve kayıtlı giriş bilgileri silinir. Ek listesi ve arşivlenmiş dosyalar korunur.'},
+    'Abgemeldet. Alle E-Mail-Konten wurden getrennt.': {
+        'en': 'Signed out. All e-mail accounts have been disconnected.',
+        'fr': 'Déconnecté. Tous les comptes e-mail ont été déconnectés.',
+        'es': 'Sesión cerrada. Se han desconectado todas las cuentas de correo.',
+        'it': 'Disconnesso. Tutti gli account e-mail sono stati scollegati.',
+        'pt': 'Sessão terminada. Todas as contas de e-mail foram desligadas.',
+        'nl': 'Afgemeld. Alle e-mailaccounts zijn losgekoppeld.',
+        'pl': 'Wylogowano. Wszystkie konta e-mail zostały odłączone.',
+        'ru': 'Выход выполнен. Все почтовые учётные записи отключены.',
+        'tr': 'Oturum kapatıldı. Tüm e-posta hesaplarının bağlantısı kesildi.'},
+}
+try:
+    for _de, _tr in _V395_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+def _disconnect_all_accounts_395(win):
+    g = getattr(win, 'gmail', None)
+    if g is not None:
+        for b in [getattr(g, 'primary', g)] + list(getattr(g, 'extras', []) or []):
+            try:
+                b.close()
+            except Exception:
+                pass
+            for attr, val in (('email', None), ('service', None)):
+                if hasattr(b, attr):
+                    try:
+                        setattr(b, attr, val)
+                    except Exception:
+                        pass
+        if hasattr(g, 'extras'):
+            g.extras = []
+        if hasattr(g, 'errors'):
+            g.errors = {}
+    files = [account_file_n(n) for n in range(1, MAX_ACCOUNTS + 1)] + [TOKEN_FILE()]
+    for f in files:
+        try:
+            os.remove(f)
+        except FileNotFoundError:
+            pass
+        except Exception:
+            traceback.print_exc()
+    try:
+        _ms_token_cache.clear()
+    except Exception:
+        pass
+
+
+def _on_logout_395(self):
+    if QMessageBox.question(self, APP_NAME, _('Wirklich abmelden?\n\nAlle E-Mail-Konten werden getrennt und die gespeicherten Zugangsdaten gelöscht. Die Anhang-Liste und bereits abgelegte Dateien bleiben erhalten.')) != QMessageBox.Yes:
+        return
+    try:
+        self.timer.stop()
+    except Exception:
+        pass
+    _disconnect_all_accounts_395(self)
+    self.lbl_account.setText(_("Nicht angemeldet"))
+    self.status(_('Abgemeldet. Alle E-Mail-Konten wurden getrennt.'))
+    try:
+        self.update_buttons()
+        _update_konto_col(self)
+        _update_empty_hint(self)
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.on_logout = _on_logout_395
 
 if __name__ == "__main__":
     main()
