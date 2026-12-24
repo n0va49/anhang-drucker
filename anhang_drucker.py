@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.9.2"
+APP_VERSION = "3.9.3"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -8068,6 +8068,7 @@ def _refresh_table_391(self, *args, **kwargs):
     try:
         _update_konto_col(self)
         _update_empty_hint(self)
+        _fit_type_col(self)
     except Exception:
         traceback.print_exc()
     return res
@@ -8247,6 +8248,21 @@ def _init_391b(self, *args, **kwargs):
 
 
 MainWindow.__init__ = _init_391b
+
+
+def _fit_type_col(win):
+    """Spalte „Typ“ breit genug für „XRechnung“ (sonst „XRech…“)."""
+    try:
+        t = win.table
+        for c in range(t.columnCount()):
+            h = t.horizontalHeaderItem(c)
+            if h is not None and h.text() == _('Typ'):
+                need = t.fontMetrics().horizontalAdvance(_(XR)) + 22
+                if t.columnWidth(c) < need:
+                    t.setColumnWidth(c, need)
+                break
+    except Exception:
+        pass
 
 
 # ---- 3.9.2: Darstellung ------------------------------------------------------------
