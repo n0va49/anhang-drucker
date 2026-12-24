@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.9.1"
+APP_VERSION = "3.9.2"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -7784,8 +7784,14 @@ from PySide6.QtCore import QPointF
 def _draw_check391(painter, rect, state, palette, enabled=True):
     """Gut sichtbares Auswahl-Kästchen (hell und dunkel). state: Qt.CheckState."""
     dark = palette.base().color().lightness() < 128 or palette.window().color().lightness() < 128
-    size = max(12, min(rect.width(), rect.height(), 18))
-    r = QRectF(rect.center().x() - size / 2 + 0.5, rect.center().y() - size / 2 + 0.5, size - 1, size - 1)
+    # Kästchen samt Rand vollständig innerhalb des vorgesehenen Bereichs zeichnen
+    # (sonst wird es bei Windows-Skalierung 125 %/150 % am Rand abgeschnitten)
+    pen_w = 1.6
+    rf = QRectF(rect)
+    avail = min(rf.width(), rf.height())
+    size = max(8.0, min(17.0, avail - pen_w - 1.0))
+    cx, cy = rf.x() + rf.width() / 2.0, rf.y() + rf.height() / 2.0
+    r = QRectF(cx - size / 2.0, cy - size / 2.0, size, size)
     blue = QColor('#1a73e8')
     painter.save()
     painter.setRenderHint(QPainter.Antialiasing, True)
@@ -7795,7 +7801,7 @@ def _draw_check391(painter, rect, state, palette, enabled=True):
         painter.setPen(_QPen391(blue, 1.2))
         painter.setBrush(blue)
     else:
-        painter.setPen(_QPen391(QColor('#b0b8c4') if dark else QColor('#6b7280'), 1.6))
+        painter.setPen(_QPen391(QColor('#b0b8c4') if dark else QColor('#6b7280'), pen_w))
         painter.setBrush(QColor('#2b2f36') if dark else QColor('#ffffff'))
     painter.drawRoundedRect(r, 3, 3)
     if state != Qt.Unchecked:
@@ -7837,6 +7843,11 @@ class _TableDelegate391(_QStyledItemDelegate):
 
 class _CheckStyle391(QProxyStyle):
     """Fusion mit gut sichtbaren Kästchen für alle Checkboxen und Menü-Häkchen."""
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric in (_QStyle.PM_IndicatorWidth, _QStyle.PM_IndicatorHeight):
+            return 18
+        return super().pixelMetric(metric, option, widget)
 
     def drawPrimitive(self, element, option, painter, widget=None):
         if element in (_QStyle.PE_IndicatorCheckBox, _QStyle.PE_IndicatorItemViewItemCheck):
@@ -8184,11 +8195,8 @@ def _init_391b(self, *args, **kwargs):
     # 4 Optionen-Menü in der Druckleiste
     try:
         lay = self.btn_print.parentWidget().layout()
-        btn = _QToolButton391()
-        btn.setText(_('Optionen') + ' ')
+        btn = QPushButton(_('Optionen') + ' ▾')
         btn.setToolTip(_('Weitere Druckoptionen'))
-        btn.setPopupMode(_QToolButton391.InstantPopup)
-        btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
         menu = QMenu(btn)
         for cb in (getattr(self, 'cb_header_print', None), self.cb_dialog):
             if cb is None:
@@ -8202,8 +8210,9 @@ def _init_391b(self, *args, **kwargs):
             menu.addAction(a)
             cb.hide()
         menu.setToolTipsVisible(True)
-        btn.setMenu(menu)
+        btn.clicked.connect(lambda _c=False, b=btn, m=menu: m.exec(b.mapToGlobal(b.rect().bottomLeft())))
         self.btn_options = btn
+        self.menu_options = menu
         anchor = getattr(self, 'btn_ablage', None) or self.btn_print
         lay.insertWidget(lay.indexOf(anchor), btn)
     except Exception:
@@ -8238,6 +8247,66 @@ def _init_391b(self, *args, **kwargs):
 
 
 MainWindow.__init__ = _init_391b
+
+
+# ---- 3.9.2: Darstellung ------------------------------------------------------------
+#  * Kästchen werden auch bei Windows-Skalierung (125 %, 150 % …) vollständig gezeigt
+#  * Lizenzfenster ohne große Lücke, Kontenfenster sauber ausgerichtet
+#  * Bedienungsanleitung nennt den Knopf „Angehakte drucken“
+
+def _fix_manual_392():
+    try:
+        for lang, secs in sprachen.MANUAL.items():
+            alt = sprachen.TR.get(lang, {}).get('Markierte drucken', 'Markierte drucken') if lang != 'de' else 'Markierte drucken'
+            neu = sprachen.TR.get(lang, {}).get('Angehakte drucken', 'Angehakte drucken') if lang != 'de' else 'Angehakte drucken'
+            if not alt or alt == neu:
+                continue
+            for i, (head, bullets) in enumerate(secs):
+                secs[i] = (head, [b.replace(alt, neu) for b in bullets])
+    except Exception:
+        traceback.print_exc()
+
+
+_fix_manual_392()
+try:
+    for _i, (_h, _b) in enumerate(sprachen.MANUAL.get('de', [])):
+        sprachen.MANUAL['de'][_i] = (_h, [x.replace(
+            'Zum Markieren genügt ein Klick auf die Zeile, Sie müssen nicht genau ins Kästchen treffen. Ein zweiter Klick hebt die Markierung wieder auf. „Alle auswählen“ markiert alle Einträge.',
+            'Zum Anhaken genügt ein Klick auf die Zeile, Sie müssen nicht genau ins Kästchen treffen. Ein zweiter Klick nimmt den Haken wieder weg. „Alle auswählen“ hakt alle Einträge an.') for x in _b])
+except Exception:
+    traceback.print_exc()
+
+_lic_dlg_init_391 = LicenseDialog.__init__
+
+
+def _lic_dlg_init_392(self, *args, **kwargs):
+    _lic_dlg_init_391(self, *args, **kwargs)
+    try:
+        lay = self.layout()
+        lay.insertStretch(max(0, lay.count() - 1), 1)
+    except Exception:
+        traceback.print_exc()
+
+
+LicenseDialog.__init__ = _lic_dlg_init_392
+
+_accounts_init_391 = AccountsDialog.__init__
+
+
+def _accounts_init_392(self, *args, **kwargs):
+    _accounts_init_391(self, *args, **kwargs)
+    try:
+        g = self.grid
+        for i in range(g.count()):
+            it = g.itemAt(i)
+            wdg = it.widget() if it is not None else None
+            if isinstance(wdg, (QLabel, QPushButton)):
+                g.setAlignment(wdg, Qt.AlignVCenter)
+    except Exception:
+        traceback.print_exc()
+
+
+AccountsDialog.__init__ = _accounts_init_392
 
 if __name__ == "__main__":
     main()
