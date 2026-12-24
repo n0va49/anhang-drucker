@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.9"
+APP_VERSION = "3.9.1"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -7768,6 +7768,72 @@ def selftest(out_dir):
     with open(os.path.join(out_dir, 'selbsttest.txt'), 'a', encoding='utf-8') as f:
         f.write('\n' + '\n'.join(zeilen))
 
+
+
+# ===========================================================================
+# PrintPilot Mail 3.9.1 – Tabelle
+#  * kein bläulicher Fokus-Rahmen mehr auf einzelnen Zellen nach dem Klicken
+#  * Auswahl-Kästchen gut sichtbar (vor allem im dunklen Design)
+# ===========================================================================
+from PySide6.QtWidgets import QStyledItemDelegate as _QStyledItemDelegate, QStyle as _QStyle, QStyleOptionViewItem as _QSOVI
+from PySide6.QtGui import QPen as _QPen391, QPainterPath as _QPainterPath391
+
+
+class _TableDelegate391(_QStyledItemDelegate):
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        option.state &= ~_QStyle.State_HasFocus
+
+    def paint(self, painter, option, index):
+        opt = _QSOVI(option)
+        self.initStyleOption(opt, index)
+        if not (opt.features & _QSOVI.HasCheckIndicator):
+            return super().paint(painter, option, index)
+        widget = opt.widget
+        style = widget.style() if widget is not None else QApplication.style()
+        box = style.subElementRect(_QStyle.SE_ItemViewItemCheckIndicator, opt, widget)
+        checked = opt.checkState == Qt.Checked
+        opt.features &= ~_QSOVI.HasCheckIndicator
+        style.drawControl(_QStyle.CE_ItemViewItem, opt, painter, widget)
+        dark = opt.palette.base().color().lightness() < 128
+        size = max(14, min(box.width(), box.height(), 18))
+        r = QRectF(box.center().x() - size / 2 + 0.5, box.center().y() - size / 2 + 0.5, size - 1, size - 1)
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        if checked:
+            painter.setPen(_QPen391(QColor('#1a73e8'), 1.2))
+            painter.setBrush(QColor('#1a73e8'))
+        else:
+            painter.setPen(_QPen391(QColor('#b0b8c4') if dark else QColor('#6b7280'), 1.6))
+            painter.setBrush(QColor('#2b2f36') if dark else QColor('#ffffff'))
+        painter.drawRoundedRect(r, 3, 3)
+        if checked:
+            path = _QPainterPath391()
+            path.moveTo(r.left() + r.width() * 0.22, r.top() + r.height() * 0.52)
+            path.lineTo(r.left() + r.width() * 0.42, r.top() + r.height() * 0.72)
+            path.lineTo(r.left() + r.width() * 0.78, r.top() + r.height() * 0.30)
+            pen = _QPen391(QColor('#ffffff'), max(1.8, size / 8))
+            pen.setCapStyle(Qt.RoundCap)
+            pen.setJoinStyle(Qt.RoundJoin)
+            painter.setPen(pen)
+            painter.setBrush(Qt.NoBrush)
+            painter.drawPath(path)
+        painter.restore()
+
+
+_init_391_orig = MainWindow.__init__
+
+
+def _init_391(self, *args, **kwargs):
+    _init_391_orig(self, *args, **kwargs)
+    try:
+        self._table_delegate = _TableDelegate391(self.table)
+        self.table.setItemDelegate(self._table_delegate)
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_391
 
 if __name__ == "__main__":
     main()
