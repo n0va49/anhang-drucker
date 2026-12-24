@@ -18,7 +18,7 @@ a = Analysis(
     ['anhang_drucker.py'],
     binaries=binaries,
     datas=datas,
-    hiddenimports=['kontakt'],
+    hiddenimports=['kontakt', 'windruck', 'e_rechnung'],
     excludes=['tkinter', 'msal'],
     noarchive=False,
 )

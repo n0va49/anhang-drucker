@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.8"
+APP_VERSION = "3.9"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -2741,7 +2741,7 @@ def _fetch_files(self, items, progress):
     total = len(items)
     for i, a in enumerate(items, 1):
         if a.get('kind') == 'mail':
-            folder = os.path.join(cache_dir(), a['msg_id'], 'email')
+            folder = _mail_text_dir(self, a)
             p = os.path.join(folder, 'email.html')
             if not os.path.exists(p):
                 if not self.gmail.connected:
@@ -2878,6 +2878,7 @@ def _on_print(self):
         ok = 0
         errors = []
         printer_name = ''
+        _gedruckt39 = []
         try:
             for (p, t), a in zip(paths, items):
                 self.status(_('Drucke {datei} …').format(datei=a['filename']))
@@ -2887,8 +2888,9 @@ def _on_print(self):
                     printer_name = printer.printerName()
                     printer.setDocName(a['filename'])
                     print_files(printer, [(p, t)],
-                                grayscale=printer.colorMode() == QPrinter.GrayScale,
+                                grayscale=_want_gray(self, template),
                                 header=_header_lines(self, a))
+                    _gedruckt39.append(((p, t), a))
                     del printer
                     self.state['printed'][a['key']] = datetime.now().strftime('%d.%m.%Y %H:%M')
                     ok += 1
@@ -2909,6 +2911,11 @@ def _on_print(self):
         except Exception:
             pass
         self.status(_('{n} Anhang/Anhänge an „{drucker}“ gesendet.').format(n=ok, drucker=printer_name))
+        try:
+            if _gedruckt39 and self.settings.get('ablage_auto'):
+                _ablage_speichern(self, _gedruckt39, auto=True)
+        except Exception:
+            traceback.print_exc()
         if errors:
             QMessageBox.warning(self, APP_NAME, _('Einige Dateien konnten nicht gedruckt werden:') + '\n\n' + '\n'.join(errors))
 
@@ -6634,7 +6641,7 @@ except Exception:
 
 def _xr_pdf(path):
     """Lesbare PDF zu einer gespeicherten E-Rechnung (wird bei Bedarf neu erzeugt)."""
-    pdf = path + '.lesbar.pdf'
+    pdf = _lesbar_path(path)
     try:
         if os.path.exists(pdf) and os.path.getmtime(pdf) >= os.path.getmtime(path) and _pdf_ok(pdf):
             return pdf
@@ -6711,7 +6718,7 @@ _pages_of_37 = _pages_of
 def _pages_of(win, a):
     if a.get('type') == XR:
         try:
-            p = win.local_path(a) + '.lesbar.pdf'
+            p = _lesbar_path(win.local_path(a))
             if os.path.exists(p):
                 import pypdfium2 as pdfium
                 pdf = pdfium.PdfDocument(p)
@@ -6825,6 +6832,941 @@ def selftest(out_dir):
         zeile = 'xrechnung FEHLER\n' + traceback.format_exc()
     with open(os.path.join(out_dir, 'selbsttest.txt'), 'a', encoding='utf-8') as f:
         f.write('\n' + zeile)
+
+
+# ===========================================================================
+# PrintPilot Mail 3.9
+#  * Farbdruck: Farbe/Schwarzweiß wird zuverlässig an den Druckertreiber
+#    übergeben (direkter Windows-Druck, Treiber übernimmt die Einstellung)
+#  * Zwischenspeicher „anhaenge“: lesbare Ordnernamen (Datum Absender – Betreff)
+#    und Originaldateinamen; Ordner werden erst angelegt, wenn eine Datei
+#    gespeichert wird; leere Ordner werden aufgeräumt
+#  * Dateiablage: Anhänge geordnet (Jahr/Absender …) in einen Ablageordner
+#    speichern, auf Wunsch automatisch nach dem Drucken
+# ===========================================================================
+import re as _re39
+import tempfile as _tempfile39
+import threading as _threading39
+from PySide6.QtCore import QRect as _QRect39, QStandardPaths as _QStdPaths39
+
+_V39_TR = {
+    'In Ablage speichern': {
+        'en': 'Save to archive', 'fr': 'Classer dans les archives', 'es': 'Guardar en el archivo',
+        'it': "Salva nell'archivio", 'pt': 'Guardar no arquivo', 'nl': 'Opslaan in archief',
+        'pl': 'Zapisz w archiwum', 'ru': 'Сохранить в архив', 'tr': 'Arşive kaydet'},
+    'Speichert die angehakten Anhänge geordnet in Ihrem Ablageordner (Einstellungen → Dateiablage).': {
+        'en': 'Saves the ticked attachments, sorted, to your archive folder (Settings → File archive).',
+        'fr': 'Enregistre les pièces jointes cochées, classées, dans votre dossier d\'archives (Paramètres → Archivage).',
+        'es': 'Guarda los adjuntos marcados, ordenados, en su carpeta de archivo (Configuración → Archivo de documentos).',
+        'it': 'Salva gli allegati selezionati, ordinati, nella cartella di archivio (Impostazioni → Archivio file).',
+        'pt': 'Guarda os anexos marcados, organizados, na sua pasta de arquivo (Definições → Arquivo de ficheiros).',
+        'nl': 'Slaat de aangevinkte bijlagen geordend op in uw archiefmap (Instellingen → Bestandsarchief).',
+        'pl': 'Zapisuje zaznaczone załączniki, uporządkowane, w folderze archiwum (Ustawienia → Archiwum plików).',
+        'ru': 'Сохраняет отмеченные вложения по папкам в архив (Настройки → Архив файлов).',
+        'tr': 'İşaretli ekleri düzenli şekilde arşiv klasörünüze kaydeder (Ayarlar → Dosya arşivi).'},
+    'Ablageordner öffnen': {
+        'en': 'Open archive folder', 'fr': 'Ouvrir le dossier d\'archives', 'es': 'Abrir carpeta de archivo',
+        'it': 'Apri cartella di archivio', 'pt': 'Abrir pasta de arquivo', 'nl': 'Archiefmap openen',
+        'pl': 'Otwórz folder archiwum', 'ru': 'Открыть папку архива', 'tr': 'Arşiv klasörünü aç'},
+    'Dateiablage': {
+        'en': 'File archive', 'fr': 'Archivage', 'es': 'Archivo de documentos', 'it': 'Archivio file',
+        'pt': 'Arquivo de ficheiros', 'nl': 'Bestandsarchief', 'pl': 'Archiwum plików', 'ru': 'Архив файлов',
+        'tr': 'Dosya arşivi'},
+    'Ablageordner:': {
+        'en': 'Archive folder:', 'fr': 'Dossier d\'archives :', 'es': 'Carpeta de archivo:', 'it': 'Cartella di archivio:',
+        'pt': 'Pasta de arquivo:', 'nl': 'Archiefmap:', 'pl': 'Folder archiwum:', 'ru': 'Папка архива:',
+        'tr': 'Arşiv klasörü:'},
+    'Ordner wählen …': {
+        'en': 'Choose folder …', 'fr': 'Choisir un dossier …', 'es': 'Elegir carpeta …', 'it': 'Scegli cartella …',
+        'pt': 'Escolher pasta …', 'nl': 'Map kiezen …', 'pl': 'Wybierz folder …', 'ru': 'Выбрать папку …',
+        'tr': 'Klasör seç …'},
+    'Ordnerstruktur:': {
+        'en': 'Folder structure:', 'fr': 'Structure des dossiers :', 'es': 'Estructura de carpetas:',
+        'it': 'Struttura cartelle:', 'pt': 'Estrutura de pastas:', 'nl': 'Mapstructuur:', 'pl': 'Struktura folderów:',
+        'ru': 'Структура папок:', 'tr': 'Klasör yapısı:'},
+    'Jahr / Absender': {
+        'en': 'Year / sender', 'fr': 'Année / expéditeur', 'es': 'Año / remitente', 'it': 'Anno / mittente',
+        'pt': 'Ano / remetente', 'nl': 'Jaar / afzender', 'pl': 'Rok / nadawca', 'ru': 'Год / отправитель',
+        'tr': 'Yıl / gönderen'},
+    'Absender': {
+        'en': 'Sender', 'fr': 'Expéditeur', 'es': 'Remitente', 'it': 'Mittente', 'pt': 'Remetente', 'nl': 'Afzender',
+        'pl': 'Nadawca', 'ru': 'Отправитель', 'tr': 'Gönderen'},
+    'Jahr / Monat': {
+        'en': 'Year / month', 'fr': 'Année / mois', 'es': 'Año / mes', 'it': 'Anno / mese', 'pt': 'Ano / mês',
+        'nl': 'Jaar / maand', 'pl': 'Rok / miesiąc', 'ru': 'Год / месяц', 'tr': 'Yıl / ay'},
+    'Alles in einem Ordner': {
+        'en': 'Everything in one folder', 'fr': 'Tout dans un seul dossier', 'es': 'Todo en una carpeta',
+        'it': 'Tutto in una cartella', 'pt': 'Tudo numa pasta', 'nl': 'Alles in één map', 'pl': 'Wszystko w jednym folderze',
+        'ru': 'Всё в одной папке', 'tr': 'Hepsi tek klasörde'},
+    'Nach dem Drucken automatisch ablegen': {
+        'en': 'Archive automatically after printing', 'fr': 'Archiver automatiquement après l\'impression',
+        'es': 'Archivar automáticamente después de imprimir', 'it': 'Archivia automaticamente dopo la stampa',
+        'pt': 'Arquivar automaticamente após imprimir', 'nl': 'Na het afdrukken automatisch archiveren',
+        'pl': 'Archiwizuj automatycznie po wydruku', 'ru': 'Автоматически сохранять в архив после печати',
+        'tr': 'Yazdırdıktan sonra otomatik arşivle'},
+    'Dateinamen beginnen mit dem Datum der E-Mail, z. B. „2026-12-20 Rechnung.pdf“. E-Rechnungen werden zusätzlich als lesbare PDF abgelegt.': {
+        'en': 'File names start with the e-mail date, e.g. “2026-12-20 Invoice.pdf”. E-invoices are also archived as a readable PDF.',
+        'fr': 'Les noms de fichiers commencent par la date de l\'e-mail, p. ex. « 2026-12-20 Facture.pdf ». Les factures électroniques sont aussi archivées en PDF lisible.',
+        'es': 'Los nombres de archivo empiezan con la fecha del correo, p. ej. «2026-12-20 Factura.pdf». Las facturas electrónicas se archivan además como PDF legible.',
+        'it': 'I nomi dei file iniziano con la data dell\'e-mail, ad es. «2026-12-20 Fattura.pdf». Le fatture elettroniche vengono archiviate anche come PDF leggibile.',
+        'pt': 'Os nomes dos ficheiros começam com a data do e-mail, p. ex. «2026-12-20 Fatura.pdf». As faturas eletrónicas são também arquivadas como PDF legível.',
+        'nl': 'Bestandsnamen beginnen met de datum van de e-mail, bijv. „2026-12-20 Factuur.pdf”. E-facturen worden ook als leesbare PDF gearchiveerd.',
+        'pl': 'Nazwy plików zaczynają się od daty e-maila, np. „2026-12-20 Faktura.pdf”. E-faktury są dodatkowo archiwizowane jako czytelny PDF.',
+        'ru': 'Имена файлов начинаются с даты письма, например «2026-12-20 Счёт.pdf». Электронные счета дополнительно сохраняются как читаемый PDF.',
+        'tr': 'Dosya adları e-postanın tarihiyle başlar, ör. “2026-12-20 Fatura.pdf”. E-faturalar ayrıca okunabilir PDF olarak arşivlenir.'},
+    'Ablageordner wählen': {
+        'en': 'Choose archive folder', 'fr': 'Choisir le dossier d\'archives', 'es': 'Elegir carpeta de archivo',
+        'it': 'Scegli cartella di archivio', 'pt': 'Escolher pasta de arquivo', 'nl': 'Archiefmap kiezen',
+        'pl': 'Wybierz folder archiwum', 'ru': 'Выберите папку архива', 'tr': 'Arşiv klasörünü seçin'},
+    '{n} Datei(en) abgelegt in {ordner}': {
+        'en': '{n} file(s) archived in {ordner}', 'fr': '{n} fichier(s) archivé(s) dans {ordner}',
+        'es': '{n} archivo(s) archivado(s) en {ordner}', 'it': '{n} file archiviato/i in {ordner}',
+        'pt': '{n} ficheiro(s) arquivado(s) em {ordner}', 'nl': '{n} bestand(en) gearchiveerd in {ordner}',
+        'pl': 'Zarchiwizowano {n} plik(ów) w {ordner}', 'ru': 'Сохранено в архив файлов: {n} ({ordner})',
+        'tr': '{n} dosya {ordner} içine arşivlendi'},
+    'Bereits in der Ablage: {n}': {
+        'en': 'Already archived: {n}', 'fr': 'Déjà archivé(s) : {n}', 'es': 'Ya archivados: {n}',
+        'it': 'Già archiviati: {n}', 'pt': 'Já arquivados: {n}', 'nl': 'Al gearchiveerd: {n}',
+        'pl': 'Już w archiwum: {n}', 'ru': 'Уже в архиве: {n}', 'tr': 'Zaten arşivde: {n}'},
+    'Einige Dateien konnten nicht abgelegt werden:': {
+        'en': 'Some files could not be archived:', 'fr': 'Certains fichiers n\'ont pas pu être archivés :',
+        'es': 'Algunos archivos no se pudieron archivar:', 'it': 'Alcuni file non sono stati archiviati:',
+        'pt': 'Alguns ficheiros não puderam ser arquivados:', 'nl': 'Sommige bestanden konden niet worden gearchiveerd:',
+        'pl': 'Niektórych plików nie udało się zarchiwizować:', 'ru': 'Некоторые файлы не удалось сохранить в архив:',
+        'tr': 'Bazı dosyalar arşivlenemedi:'},
+    'Abgelegt: {pfad}': {
+        'en': 'Archived: {pfad}', 'fr': 'Archivé : {pfad}', 'es': 'Archivado: {pfad}', 'it': 'Archiviato: {pfad}',
+        'pt': 'Arquivado: {pfad}', 'nl': 'Gearchiveerd: {pfad}', 'pl': 'Zarchiwizowano: {pfad}', 'ru': 'В архиве: {pfad}',
+        'tr': 'Arşivlendi: {pfad}'},
+    'E-Mail-Text': {
+        'en': 'E-mail text', 'fr': 'Texte de l\'e-mail', 'es': 'Texto del correo', 'it': 'Testo e-mail',
+        'pt': 'Texto do e-mail', 'nl': 'E-mailtekst', 'pl': 'Treść e-maila', 'ru': 'Текст письма', 'tr': 'E-posta metni'},
+    'Unbekannt': {
+        'en': 'Unknown', 'fr': 'Inconnu', 'es': 'Desconocido', 'it': 'Sconosciuto', 'pt': 'Desconhecido',
+        'nl': 'Onbekend', 'pl': 'Nieznany', 'ru': 'Неизвестно', 'tr': 'Bilinmiyor'},
+    'lesbar': {
+        'en': 'readable', 'fr': 'lisible', 'es': 'legible', 'it': 'leggibile', 'pt': 'legível', 'nl': 'leesbaar',
+        'pl': 'czytelny', 'ru': 'читаемый', 'tr': 'okunabilir'},
+    'PrintPilot Mail Ablage': {
+        'en': 'PrintPilot Mail archive', 'fr': 'Archives PrintPilot Mail', 'es': 'Archivo PrintPilot Mail',
+        'it': 'Archivio PrintPilot Mail', 'pt': 'Arquivo PrintPilot Mail', 'nl': 'PrintPilot Mail-archief',
+        'pl': 'Archiwum PrintPilot Mail', 'ru': 'Архив PrintPilot Mail', 'tr': 'PrintPilot Mail arşivi'},
+}
+try:
+    for _de, _tr in _V39_TR.items():
+        for _lang, _txt in _tr.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_de, _txt)
+except Exception:
+    pass
+
+
+_V39_MANUAL = {
+    'de': ['„In Ablage speichern“ legt die angehakten Anhänge in Ihrem Ablageordner ab – geordnet nach Jahr und Absender (änderbar unter Einstellungen → Dateiablage).',
+           'Dateinamen beginnen mit dem Datum der E-Mail. E-Rechnungen werden zusätzlich als lesbare PDF abgelegt. Schon abgelegte Dateien werden nicht doppelt gespeichert.',
+           'Auf Wunsch legt PrintPilot Mail jeden gedruckten Anhang automatisch ab. „Datei → Ablageordner öffnen“ zeigt den Ordner.'],
+    'en': ['“Save to archive” stores the ticked attachments in your archive folder – sorted by year and sender (changeable under Settings → File archive).',
+           'File names start with the e-mail date. E-invoices are also archived as a readable PDF. Files already archived are not saved twice.',
+           'Optionally, PrintPilot Mail archives every printed attachment automatically. “File → Open archive folder” shows the folder.'],
+    'fr': ['« Classer dans les archives » enregistre les pièces jointes cochées dans votre dossier d\'archives – classées par année et expéditeur (modifiable dans Paramètres → Archivage).',
+           'Les noms de fichiers commencent par la date de l\'e-mail. Les factures électroniques sont aussi archivées en PDF lisible. Les fichiers déjà archivés ne sont pas enregistrés deux fois.',
+           'Si vous le souhaitez, PrintPilot Mail archive automatiquement chaque pièce jointe imprimée. « Fichier → Ouvrir le dossier d\'archives » affiche le dossier.'],
+    'es': ['«Guardar en el archivo» guarda los adjuntos marcados en su carpeta de archivo, ordenados por año y remitente (se puede cambiar en Configuración → Archivo de documentos).',
+           'Los nombres de archivo empiezan con la fecha del correo. Las facturas electrónicas se archivan además como PDF legible. Los archivos ya archivados no se guardan dos veces.',
+           'Si lo desea, PrintPilot Mail archiva automáticamente cada adjunto impreso. «Archivo → Abrir carpeta de archivo» muestra la carpeta.'],
+    'it': ['«Salva nell\'archivio» salva gli allegati selezionati nella cartella di archivio, ordinati per anno e mittente (modificabile in Impostazioni → Archivio file).',
+           'I nomi dei file iniziano con la data dell\'e-mail. Le fatture elettroniche vengono archiviate anche come PDF leggibile. I file già archiviati non vengono salvati due volte.',
+           'Se desiderato, PrintPilot Mail archivia automaticamente ogni allegato stampato. «File → Apri cartella di archivio» mostra la cartella.'],
+    'pt': ['«Guardar no arquivo» guarda os anexos marcados na sua pasta de arquivo, organizados por ano e remetente (alterável em Definições → Arquivo de ficheiros).',
+           'Os nomes dos ficheiros começam com a data do e-mail. As faturas eletrónicas são também arquivadas como PDF legível. Ficheiros já arquivados não são guardados duas vezes.',
+           'Se desejar, o PrintPilot Mail arquiva automaticamente cada anexo impresso. «Ficheiro → Abrir pasta de arquivo» mostra a pasta.'],
+    'nl': ['„Opslaan in archief” zet de aangevinkte bijlagen in uw archiefmap – geordend op jaar en afzender (te wijzigen via Instellingen → Bestandsarchief).',
+           'Bestandsnamen beginnen met de datum van de e-mail. E-facturen worden ook als leesbare PDF gearchiveerd. Al gearchiveerde bestanden worden niet dubbel opgeslagen.',
+           'Desgewenst archiveert PrintPilot Mail elke afgedrukte bijlage automatisch. „Bestand → Archiefmap openen” toont de map.'],
+    'pl': ['„Zapisz w archiwum” zapisuje zaznaczone załączniki w folderze archiwum – według roku i nadawcy (do zmiany w Ustawienia → Archiwum plików).',
+           'Nazwy plików zaczynają się od daty e-maila. E-faktury są dodatkowo archiwizowane jako czytelny PDF. Pliki już zarchiwizowane nie są zapisywane ponownie.',
+           'Na życzenie PrintPilot Mail automatycznie archiwizuje każdy wydrukowany załącznik. „Plik → Otwórz folder archiwum” pokazuje folder.'],
+    'ru': ['«Сохранить в архив» сохраняет отмеченные вложения в папку архива — по годам и отправителям (настраивается в Настройки → Архив файлов).',
+           'Имена файлов начинаются с даты письма. Электронные счета дополнительно сохраняются как читаемый PDF. Уже сохранённые файлы повторно не сохраняются.',
+           'По желанию PrintPilot Mail автоматически сохраняет в архив каждое напечатанное вложение. «Файл → Открыть папку архива» показывает папку.'],
+    'tr': ['“Arşive kaydet”, işaretli ekleri arşiv klasörünüze yıla ve gönderene göre kaydeder (Ayarlar → Dosya arşivi bölümünden değiştirilebilir).',
+           'Dosya adları e-postanın tarihiyle başlar. E-faturalar ayrıca okunabilir PDF olarak arşivlenir. Zaten arşivlenmiş dosyalar iki kez kaydedilmez.',
+           'İsterseniz PrintPilot Mail yazdırılan her eki otomatik olarak arşivler. “Dosya → Arşiv klasörünü aç” klasörü gösterir.'],
+}
+try:
+    for _l, _b in _V39_MANUAL.items():
+        if _l in sprachen.MANUAL:
+            _head = _V39_TR['Dateiablage'].get(_l, 'Dateiablage')
+            sprachen.MANUAL[_l].append((_head, _b))
+except Exception:
+    traceback.print_exc()
+
+
+# ---------------------------------------------------------------------------
+# Zwischenspeicher „anhaenge“: lesbare Namen, Ordner erst bei Bedarf
+# ---------------------------------------------------------------------------
+
+def cache_dir():
+    """Ordner für zwischengespeicherte Anhänge (wird erst beim Speichern angelegt)."""
+    return os.path.join(data_dir(), 'anhaenge')
+
+
+_write_atomic_38 = _write_atomic
+
+
+def _write_atomic(path, data):
+    _idx_save()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return _write_atomic_38(path, data)
+
+
+_build_mail_html_38 = build_mail_html
+
+
+def build_mail_html(m, folder, *args, **kwargs):
+    _idx_save()
+    return _build_mail_html_38(m, folder, *args, **kwargs)
+
+
+_IDX_LOCK = _threading39.RLock()
+_IDX = [None]
+_WIN_RESERVED = {'CON', 'PRN', 'AUX', 'NUL'} | {f'COM{i}' for i in range(1, 10)} | {f'LPT{i}' for i in range(1, 10)}
+
+
+def _idx_file():
+    return os.path.join(cache_dir(), 'zuordnung.json')
+
+
+def _idx():
+    with _IDX_LOCK:
+        if _IDX[0] is None:
+            d = {}
+            try:
+                with open(_idx_file(), 'r', encoding='utf-8') as f:
+                    d = json.load(f) or {}
+            except Exception:
+                d = {}
+            if not isinstance(d.get('ordner'), dict):
+                d['ordner'] = {}
+            if not isinstance(d.get('dateien'), dict):
+                d['dateien'] = {}
+            d['_dirty'] = False
+            _IDX[0] = d
+        return _IDX[0]
+
+
+def _idx_save():
+    """Zuordnung speichern – immer bevor eine Datei in den Zwischenspeicher geschrieben wird."""
+    with _IDX_LOCK:
+        d = _idx()
+        if not d.get('_dirty'):
+            return
+        try:
+            os.makedirs(cache_dir(), exist_ok=True)
+            data = {'hinweis': 'Zuordnung der E-Mails zu den Ordnern (von PrintPilot Mail verwaltet)',
+                    'ordner': d['ordner'], 'dateien': d['dateien']}
+            tmp = _idx_file() + '.part'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=0)
+            os.replace(tmp, _idx_file())
+            d['_dirty'] = False
+        except Exception:
+            traceback.print_exc()
+
+
+def _clean_name(s, n):
+    s = _re39.sub(r'\s+', ' ', str(s or '')).strip()
+    s = ''.join('_' if (c in '<>:"/\\|?*' or ord(c) < 32) else c for c in s)
+    s = s.strip(' "\'')
+    if len(s) > n:
+        s = s[:n].rstrip()
+    s = s.rstrip(' .')
+    if s.split('.')[0].upper() in _WIN_RESERVED:
+        s = '_' + s
+    return s
+
+
+def _mail_dt(a):
+    try:
+        if a.get('ts'):
+            return datetime.fromtimestamp(float(a['ts']))
+    except Exception:
+        pass
+    try:
+        if a.get('date'):
+            return parsedate_to_datetime(a['date']).astimezone()
+    except Exception:
+        pass
+    return None
+
+
+def _sender_of(a):
+    name = (a.get('sender_name') or '').strip().strip('"\'')
+    return name or (a.get('sender_addr') or '').strip()
+
+
+def _mail_folder(a):
+    """Ordnername einer E-Mail im Zwischenspeicher: „2026-12-20 Absender - Betreff“."""
+    mid = str(a.get('msg_id') or '')
+    with _IDX_LOCK:
+        ix = _idx()
+        name = ix['ordner'].get(mid)
+        if name:
+            return name
+        dt = _mail_dt(a)
+        teile = []
+        if dt:
+            teile.append(dt.strftime('%Y-%m-%d'))
+        sender = _clean_name(_sender_of(a), 32)
+        if sender:
+            teile.append(sender)
+        base = ' '.join(teile)
+        subj = _clean_name(a.get('subject') or '', 40)
+        if subj:
+            base = f'{base} - {subj}' if base else subj
+        base = _clean_name(base, 72) or 'E-Mail'
+        used = {v.lower() for v in ix['ordner'].values()}
+        name, n = base, 2
+        while name.lower() in used or os.path.exists(os.path.join(cache_dir(), name)):
+            name = f'{base} ({n})'
+            n += 1
+        ix['ordner'][mid] = name
+        ix['_dirty'] = True
+        return name
+
+
+def _file_name_in(folder, key, filename):
+    ix = _idx()
+    pre = folder + '/'
+    used = {v[len(pre):].lower() for k, v in ix['dateien'].items() if k != key and v.startswith(pre)}
+    stem, ext = os.path.splitext(_clean_name(filename, 120) or 'Anhang')
+    ext = ext[:12]
+    stem = stem[:max(8, 80 - len(ext))].rstrip(' .') or 'Anhang'
+    name, n = stem + ext, 2
+    while name.lower() in used or name.lower() == 'zuordnung.json':
+        name = f'{stem} ({n}){ext}'
+        n += 1
+    return name
+
+
+def _old_local_path(a):
+    part = a['key'].split(':')[1].replace('.', '_') if ':' in a['key'] else 'x'
+    return os.path.join(cache_dir(), a['msg_id'], f"{part}_{safe_filename(a['filename'])}")
+
+
+def _remove_if_empty(folder):
+    try:
+        if os.path.isdir(folder) and not os.listdir(folder):
+            os.rmdir(folder)
+    except OSError:
+        pass
+
+
+def _local_path_39(self, a):
+    key = a['key']
+    with _IDX_LOCK:
+        ix = _idx()
+        rel = ix['dateien'].get(key)
+        if not rel:
+            folder = _mail_folder(a)
+            rel = folder + '/' + _file_name_in(folder, key, a.get('filename') or '')
+            ix['dateien'][key] = rel
+            ix['_dirty'] = True
+    new = os.path.join(cache_dir(), *rel.split('/'))
+    # Datei aus dem alten Zwischenspeicher (Ordner = Nachrichten-ID) übernehmen
+    try:
+        old = _old_local_path(a)
+        if old != new and os.path.exists(old):
+            if not os.path.exists(new):
+                _idx_save()
+                os.makedirs(os.path.dirname(new), exist_ok=True)
+                os.replace(old, new)
+            else:
+                os.remove(old)
+            for extra in (old + '.lesbar.pdf',):
+                if os.path.exists(extra):
+                    os.remove(extra)
+            _remove_if_empty(os.path.dirname(old))
+    except OSError:
+        pass
+    return new
+
+
+MainWindow.local_path = _local_path_39
+
+
+def _mail_text_dir(win, a):
+    folder = os.path.join(cache_dir(), _mail_folder(a), _('E-Mail-Text'))
+    old = os.path.join(cache_dir(), str(a.get('msg_id') or ''), 'email')
+    try:
+        if os.path.isdir(old) and not os.path.exists(folder):
+            _idx_save()
+            os.makedirs(os.path.dirname(folder), exist_ok=True)
+            os.replace(old, folder)
+            _remove_if_empty(os.path.dirname(old))
+    except OSError:
+        pass
+    return folder
+
+
+def _lesbar_path(path):
+    stem, _ext = os.path.splitext(path)
+    return f"{stem} ({_('lesbar')}).pdf"
+
+
+def _cleanup_cache_dirs():
+    """Leere Ordner im Zwischenspeicher entfernen (z. B. aus früheren Versionen)."""
+    root = cache_dir()
+    if not os.path.isdir(root):
+        return
+    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+        if dirpath != root:
+            _remove_if_empty(dirpath)
+        else:
+            for fn in filenames:
+                if fn.endswith('.part'):
+                    try:
+                        os.remove(os.path.join(root, fn))
+                    except OSError:
+                        pass
+
+
+_on_delete_38 = MainWindow.on_delete
+
+
+def _on_delete_39(self, *args, **kwargs):
+    res = _on_delete_38(self, *args, **kwargs)
+    try:
+        _cleanup_cache_dirs()
+    except Exception:
+        pass
+    return res
+
+
+MainWindow.on_delete = _on_delete_39
+
+
+# ---------------------------------------------------------------------------
+# Drucken: Farbe zuverlässig, direkter Windows-Druck
+# ---------------------------------------------------------------------------
+
+def _want_gray(win, template=None):
+    """Schwarzweiß drucken? Aus dem Druckdialog (falls benutzt), sonst aus der Druckleiste."""
+    if template is not None:
+        return template.colorMode() == QPrinter.GrayScale
+    cmb = getattr(win, 'cmb_color', None)
+    return cmb is None or cmb.currentIndex() == 0
+
+
+class _Canvas39:
+    """Stellvertreter für den Drucker beim Aufbau einer Seite als Bild."""
+
+    def __init__(self, w, h, res):
+        self.w, self.h, self.res = w, h, res
+
+    def pageRect(self, *_a):
+        return _QRect39(0, 0, self.w, self.h)
+
+    def resolution(self):
+        return self.res
+
+
+def _draw_header_dev(painter, dev, pw, lines, res):
+    from PySide6.QtGui import QFontMetricsF as _QFM, QPen as _QPen
+    f = QFont('Segoe UI', 9)
+    painter.save()
+    painter.setFont(f)
+    painter.setPen(Qt.black)
+    fm = _QFM(painter.font(), dev)
+    lh = fm.lineSpacing()
+    y = 0.0
+    for ln in lines:
+        txt = fm.elidedText(ln, Qt.ElideRight, pw)
+        painter.drawText(QRectF(0, y, pw, lh), int(Qt.AlignLeft | Qt.AlignVCenter), txt)
+        y += lh
+    y += lh * 0.35
+    pen = _QPen(Qt.gray)
+    pen.setWidthF(max(1.0, res / 150.0))
+    painter.setPen(pen)
+    painter.drawLine(0, int(y), int(pw), int(y))
+    painter.restore()
+    return int(y + lh * 0.6)
+
+
+def _mail_to_pdf(path, grayscale):
+    """E-Mail-Text (HTML) für den direkten Druck als vorübergehende PDF aufbereiten."""
+    from PySide6.QtGui import QPdfWriter, QPageSize
+    fd, out = _tempfile39.mkstemp(prefix='ppm-mail-', suffix='.pdf')
+    os.close(fd)
+    w = QPdfWriter(out)
+    w.setResolution(300)
+    w.setPageSize(QPageSize(QPageSize.A4))
+    print_mail_html(w, path, grayscale)
+    del w
+    return out
+
+
+def _gdi_ok(printer):
+    if os.name != 'nt' or os.environ.get('PPM_QT_DRUCK'):
+        return False
+    try:
+        return (printer.outputFormat() == QPrinter.NativeFormat and not printer.outputFileName()
+                and bool(printer.printerName()))
+    except Exception:
+        return False
+
+
+def _gdi_print_files(job, files, auto_rotate=True, grayscale=False, header=None):
+    import pypdfium2 as pdfium
+    res = min(job.dpi_x, _MAX_DPI)
+    cw = max(1, round(job.width * res / job.dpi_x))
+    ch = max(1, round(job.height * res / job.dpi_y))
+    cv = _Canvas39(cw, ch, res)
+    dpm = int(round(res / 0.0254))
+
+    temp = []
+    prepared = []
+    for p, t in files:
+        if t == XR:
+            prepared.append((_xr_pdf(p), 'PDF'))
+        elif t == 'MAIL':
+            q = _mail_to_pdf(p, grayscale)
+            temp.append(q)
+            prepared.append((q, 'PDF'))
+        else:
+            prepared.append((p, t))
+
+    def sources():
+        for path, ftype in prepared:
+            if ftype == 'PDF':
+                pdf = pdfium.PdfDocument(path)
+                try:
+                    n = len(pdf)
+                    if n <= 0:
+                        raise RuntimeError(_('PDF ist leer oder beschädigt: {datei}').format(datei=os.path.basename(path)))
+                    for i in range(n):
+                        page = pdf[i]
+                        try:
+                            w_pt, h_pt = page.get_size()
+                            rot = _needs_rotation(cv, w_pt, h_pt, auto_rotate)
+                            img = _render_pdf_page(page, cv, rot, grayscale)
+                        finally:
+                            page.close()
+                        yield img, rot
+                finally:
+                    pdf.close()
+            else:
+                for img in _read_images(path, ftype, grayscale):
+                    yield img, _needs_rotation(cv, img.width(), img.height(), auto_rotate)
+
+    def compose(img, rot, with_header):
+        if rot:
+            img = img.transformed(_QTransform().rotate(-90))
+        page = QImage(cw, ch, QImage.Format_RGB32)
+        page.setDotsPerMeterX(dpm)
+        page.setDotsPerMeterY(dpm)
+        page.fill(Qt.white)
+        pt = QPainter(page)
+        try:
+            pt.setRenderHint(QPainter.SmoothPixmapTransform, True)
+            pt.setRenderHint(QPainter.Antialiasing, True)
+            top = _draw_header_dev(pt, page, cw, header, res) if with_header else 0
+            _draw_image_fit(pt, cv, img, top)
+        finally:
+            pt.end()
+        return page
+
+    printed = 0
+    try:
+        job.start()
+        for _copy in range(job.manual_copies):
+            first = True
+            for img, rot in sources():
+                page = compose(img, rot, bool(header) and first)
+                del img
+                first = False
+                job.page(page)
+                del page
+                printed += 1
+        if printed == 0:
+            raise RuntimeError(_('PDF ist leer oder beschädigt: {datei}').format(datei=''))
+        job.end()
+    except BaseException:
+        try:
+            job.abort()
+        except Exception:
+            pass
+        raise
+    finally:
+        for q in temp:
+            try:
+                os.remove(q)
+            except OSError:
+                pass
+    return printed // max(1, job.manual_copies)
+
+
+_print_files_38 = print_files
+
+
+def print_files(printer, files, auto_rotate=True, grayscale=False, header=None):
+    if _gdi_ok(printer):
+        job = None
+        try:
+            import windruck as _wd
+            job = _wd.Job(printer.printerName(), printer.docName(), printer.copyCount(),
+                          printer.collateCopies(), not grayscale,
+                          printer.duplex() not in (QPrinter.DuplexNone,), None).open()
+        except Exception:
+            traceback.print_exc()          # Treiber/GDI nicht nutzbar → Druck über Qt
+            job = None
+        if job is not None:
+            return _gdi_print_files(job, files, auto_rotate, grayscale, header)
+    if not grayscale:
+        try:
+            printer.setColorMode(QPrinter.Color)
+        except Exception:
+            pass
+    return _print_files_38(printer, files, auto_rotate=auto_rotate, grayscale=grayscale, header=header)
+
+
+# ---------------------------------------------------------------------------
+# Dateiablage
+# ---------------------------------------------------------------------------
+_ABLAGE_MODI = (('jahr_absender', 'Jahr / Absender'), ('absender', 'Absender'),
+                ('jahr_monat', 'Jahr / Monat'), ('flach', 'Alles in einem Ordner'))
+
+
+def _ablage_default():
+    docs = ''
+    try:
+        docs = _QStdPaths39.writableLocation(_QStdPaths39.DocumentsLocation)
+    except Exception:
+        pass
+    docs = docs or os.path.expanduser('~')
+    return os.path.join(docs, _('PrintPilot Mail Ablage'))
+
+
+def _ablage_root(settings):
+    return settings.get('ablage_ordner') or _ablage_default()
+
+
+def _ablage_zielordner(settings, a):
+    root = _ablage_root(settings)
+    dt = _mail_dt(a) or datetime.now()
+    sender = _clean_name(_sender_of(a), 60) or _('Unbekannt')
+    mode = settings.get('ablage_modus') or 'jahr_absender'
+    if mode == 'absender':
+        return os.path.join(root, sender)
+    if mode == 'jahr_monat':
+        return os.path.join(root, dt.strftime('%Y'), dt.strftime('%Y-%m'))
+    if mode == 'flach':
+        return root
+    return os.path.join(root, dt.strftime('%Y'), sender)
+
+
+def _same_file(a, b):
+    try:
+        if os.path.getsize(a) != os.path.getsize(b):
+            return False
+        with open(a, 'rb') as fa, open(b, 'rb') as fb:
+            while True:
+                x, y = fa.read(1 << 20), fb.read(1 << 20)
+                if x != y:
+                    return False
+                if not x:
+                    return True
+    except OSError:
+        return False
+
+
+def _ablage_ziel_datei(folder, name, src):
+    """Freier Dateiname im Zielordner; gibt (pfad, schon_vorhanden) zurück."""
+    stem, ext = os.path.splitext(name)
+    dest, n = os.path.join(folder, name), 2
+    while os.path.exists(dest):
+        if src and _same_file(src, dest):
+            return dest, True
+        dest = os.path.join(folder, f'{stem} ({n}){ext}')
+        n += 1
+    return dest, False
+
+
+def _ablage_speichern(win, pairs, auto=False):
+    """pairs: Liste von ((pfad, typ), eintrag) – Dateien liegen schon im Zwischenspeicher."""
+    s = win.settings
+    filed = win.state.setdefault('abgelegt', {})
+    neu, schon, errors, ordner = 0, 0, [], set()
+    for (p, t), a in pairs:
+        try:
+            prev = filed.get(a['key'])
+            if prev and os.path.exists(prev):
+                schon += 1
+                continue
+            folder = _ablage_zielordner(s, a)
+            dt = _mail_dt(a)
+            prefix = dt.strftime('%Y-%m-%d') + ' ' if dt else ''
+            if t == 'MAIL':
+                name = _clean_name(prefix + 'E-Mail ' + (a.get('subject') or ''), 110) + '.pdf'
+                os.makedirs(folder, exist_ok=True)
+                dest, exists = _ablage_ziel_datei(folder, name, None)
+                pr = QPrinter(QPrinter.HighResolution)
+                pr.setOutputFormat(QPrinter.PdfFormat)
+                pr.setOutputFileName(dest)
+                print_mail_html(pr, p)
+                del pr
+            else:
+                fname = _clean_name(a.get('filename') or os.path.basename(p), 110) or 'Anhang'
+                os.makedirs(folder, exist_ok=True)
+                dest, exists = _ablage_ziel_datei(folder, prefix + fname, p)
+                if exists:
+                    filed[a['key']] = dest
+                    schon += 1
+                    continue
+                shutil.copyfile(p, dest)
+                if t == XR:
+                    try:
+                        lp = _xr_pdf(p)
+                        stem = os.path.splitext(dest)[0]
+                        ldest, lexists = _ablage_ziel_datei(folder, os.path.basename(f"{stem} ({_('lesbar')}).pdf"), lp)
+                        if not lexists:
+                            shutil.copyfile(lp, ldest)
+                    except Exception:
+                        traceback.print_exc()
+            filed[a['key']] = dest
+            ordner.add(folder)
+            neu += 1
+        except Exception as e:
+            traceback.print_exc()
+            errors.append(f"{a.get('filename') or a.get('subject')}: {e}")
+    win.save_state()
+    root = _ablage_root(s)
+    if neu or not schon:
+        msg = _('{n} Datei(en) abgelegt in {ordner}').format(n=neu, ordner=root)
+        if schon:
+            msg += ' · ' + _('Bereits in der Ablage: {n}').format(n=schon)
+    else:
+        msg = _('Bereits in der Ablage: {n}').format(n=schon) + ' – ' + root
+    if auto:
+        win.status(win.statusBar().currentMessage() + ' · ' + msg if win.statusBar().currentMessage() else msg)
+    else:
+        win.status(msg)
+    if errors:
+        QMessageBox.warning(win, APP_NAME, _('Einige Dateien konnten nicht abgelegt werden:') + '\n\n' + '\n'.join(errors[:15]))
+    try:
+        win.refresh_table()
+    except Exception:
+        pass
+    return neu
+
+
+def _on_ablage(self):
+    if not self.check_license():
+        return
+    items = self.target_items()
+    if not items:
+        QMessageBox.information(self, APP_NAME, _('Bitte zuerst Anhänge anhaken (oder Zeilen markieren).'))
+        return
+
+    def done(paths):
+        _ablage_speichern(self, list(zip(paths, items)))
+
+    self.run_bg(lambda progress: self.fetch_files(items, progress), done)
+
+
+def _open_ablage(self):
+    root = _ablage_root(self.settings)
+    os.makedirs(root, exist_ok=True)
+    QDesktopServices.openUrl(QUrl.fromLocalFile(root))
+
+
+MainWindow.on_ablage = _on_ablage
+MainWindow.open_ablage = _open_ablage
+
+_init_39_orig = MainWindow.__init__
+
+
+def _init_39(self, *args, **kwargs):
+    _init_39_orig(self, *args, **kwargs)
+    try:
+        self.btn_ablage = QPushButton(_('In Ablage speichern'))
+        self.btn_ablage.setToolTip(_('Speichert die angehakten Anhänge geordnet in Ihrem Ablageordner (Einstellungen → Dateiablage).'))
+        self.btn_ablage.clicked.connect(self.on_ablage)
+        lay = self.btn_print.parentWidget().layout()
+        lay.insertWidget(lay.indexOf(self.btn_print), self.btn_ablage)
+        act = QAction(_('In Ablage speichern'), self.table)
+        act.triggered.connect(self.on_ablage)
+        acts = self.table.actions()
+        before = acts[3] if len(acts) > 3 else None
+        if before is not None:
+            self.table.insertAction(before, act)
+        else:
+            self.table.addAction(act)
+        for m in self.menuBar().actions():
+            menu = m.menu()
+            if menu is None:
+                continue
+            items = menu.actions()
+            if m.text() == _('&Datei'):
+                a = QAction(_('Ablageordner öffnen'), menu)
+                a.triggered.connect(self.open_ablage)
+                sep = next((x for x in items if x.isSeparator()), None)
+                menu.insertAction(sep, a) if sep is not None else menu.addAction(a)
+                break
+    except Exception:
+        traceback.print_exc()
+    try:
+        _cleanup_cache_dirs()
+    except Exception:
+        pass
+
+
+MainWindow.__init__ = _init_39
+
+_settings_init_38 = SettingsDialog.__init__
+
+
+def _settings_init_39(self, parent, settings):
+    _settings_init_38(self, parent, settings)
+    try:
+        lay = self.layout()
+        g = QGroupBox(_('Dateiablage'))
+        gv = QVBoxLayout(g)
+        f = QFormLayout()
+        gv.addLayout(f)
+        row = QHBoxLayout()
+        self.ed_ablage = QLineEdit(_ablage_root(settings))
+        btn = QPushButton(_('Ordner wählen …'))
+
+        def pick():
+            d = QFileDialog.getExistingDirectory(self, _('Ablageordner wählen'), self.ed_ablage.text() or os.path.expanduser('~'))
+            if d:
+                self.ed_ablage.setText(os.path.normpath(d))
+        btn.clicked.connect(pick)
+        row.addWidget(self.ed_ablage, 1)
+        row.addWidget(btn)
+        f.addRow(_('Ablageordner:'), row)
+        self.cmb_ablage = QComboBox()
+        for key, label in _ABLAGE_MODI:
+            self.cmb_ablage.addItem(_(label), key)
+        self.cmb_ablage.setCurrentIndex(max(0, self.cmb_ablage.findData(settings.get('ablage_modus') or 'jahr_absender')))
+        f.addRow(_('Ordnerstruktur:'), self.cmb_ablage)
+        self.cb_ablage_auto = QCheckBox(_('Nach dem Drucken automatisch ablegen'))
+        self.cb_ablage_auto.setChecked(bool(settings.get('ablage_auto', False)))
+        f.addRow('', self.cb_ablage_auto)
+        hint = QLabel(_('Dateinamen beginnen mit dem Datum der E-Mail, z. B. „2026-12-20 Rechnung.pdf“. E-Rechnungen werden zusätzlich als lesbare PDF abgelegt.'))
+        hint.setWordWrap(True)
+        hint.setStyleSheet('color: gray;')
+        gv.addWidget(hint)
+        lay.insertWidget(max(0, lay.count() - 1), g)
+        self.adjustSize()
+    except Exception:
+        traceback.print_exc()
+
+
+SettingsDialog.__init__ = _settings_init_39
+
+_settings_ok_38 = SettingsDialog.on_ok
+
+
+def _settings_ok_39(self):
+    try:
+        s = self.settings
+        txt = (self.ed_ablage.text() or '').strip()
+        s['ablage_ordner'] = '' if (not txt or os.path.normpath(txt) == os.path.normpath(_ablage_default())) else txt
+        s['ablage_modus'] = self.cmb_ablage.currentData()
+        s['ablage_auto'] = self.cb_ablage_auto.isChecked()
+    except Exception:
+        traceback.print_exc()
+    return _settings_ok_38(self)
+
+
+SettingsDialog.on_ok = _settings_ok_39
+
+
+# ---- Selbsttest 3.9: Farbe bleibt erhalten, Zwischenspeicher-Namen -------------
+
+def _farbtest_pdf(pdf_path):
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument(pdf_path)
+    try:
+        img = pdf[0].render(scale=0.5).to_pil().convert('RGB')
+    finally:
+        pdf.close()
+    w, h = img.size
+    best = 0
+    for y in range(0, h, max(1, h // 60)):
+        for x in range(0, w, max(1, w // 60)):
+            r, g, b = img.getpixel((x, y))
+            best = max(best, r - max(g, b))
+    return best
+
+
+_selftest_38 = selftest
+
+
+def selftest(out_dir):
+    _selftest_38(out_dir)
+    zeilen = []
+    try:
+        from PIL import Image
+        bild = os.path.join(out_dir, 'farbe.png')
+        Image.new('RGB', (600, 400), (220, 20, 20)).save(bild)
+        for gray in (False, True):
+            pr = QPrinter(QPrinter.HighResolution)
+            pr.setOutputFormat(QPrinter.PdfFormat)
+            out = os.path.join(out_dir, 'farbe_%s.pdf' % ('sw' if gray else 'farbe'))
+            pr.setOutputFileName(out)
+            print_files(pr, [(bild, 'PNG')], grayscale=gray)
+            rot = _farbtest_pdf(out)
+            if (rot > 100) != (not gray):
+                raise RuntimeError('farbwert %d bei grayscale=%s' % (rot, gray))
+        zeilen.append('farbe ok')
+    except Exception:
+        zeilen.append('farbe FEHLER\n' + traceback.format_exc())
+    if os.name == 'nt':
+        try:
+            name = 'Microsoft Print to PDF'
+            if name in QPrinterInfo.availablePrinterNames():
+                import windruck as _wd
+                dm, _c = _wd.devmode(name, 1, True, True, False)
+                ergebnis = []
+                for gray in (False, True):
+                    out = os.path.join(out_dir, 'gdi_%s.pdf' % ('sw' if gray else 'farbe'))
+                    job = _wd.Job(name, 'Farbtest', 1, True, not gray, False, out).open()
+                    _gdi_print_files(job, [(bild, 'PNG')], grayscale=gray, header=['Farbtest'])
+                    last = -1
+                    for _i in range(60):
+                        size = os.path.getsize(out) if os.path.exists(out) else 0
+                        if size > 0 and size == last:
+                            break
+                        last = size
+                        time.sleep(0.5)
+                    rot = _farbtest_pdf(out)
+                    ergebnis.append(rot)
+                    if (rot > 100) != (not gray):
+                        raise RuntimeError('gdi farbwert %d bei grayscale=%s' % (rot, gray))
+                zeilen.append('windruck ok, farbe=%d sw=%d dmcolor=%d' % (ergebnis[0], ergebnis[1], _wd.color_mode_of(dm)))
+            else:
+                zeilen.append('windruck übersprungen (kein PDF-Drucker)')
+        except Exception:
+            zeilen.append('windruck FEHLER\n' + traceback.format_exc())
+    try:
+        a = {'key': 'k2_imap-1-77:1', 'msg_id': 'k2_imap-1-77', 'filename': 'Rechnung 12/2026.pdf',
+             'sender_name': 'Elektro Weber GmbH', 'subject': 'Ihre Rechnung: Dezember', 'ts': 1797800000}
+        b = dict(a, key='k2_imap-1-77:2')
+        class _W:
+            pass
+        pa = _local_path_39(_W(), a)
+        pb = _local_path_39(_W(), b)
+        folder = os.path.basename(os.path.dirname(pa))
+        if not folder.endswith('Elektro Weber GmbH - Ihre Rechnung_ Dezember') or pa == pb \
+                or os.path.basename(pa) != 'Rechnung 12_2026.pdf' or os.path.exists(os.path.dirname(pa)):
+            raise RuntimeError('%s | %s' % (pa, pb))
+        zeilen.append('ordner ok, ' + folder)
+    except Exception:
+        zeilen.append('ordner FEHLER\n' + traceback.format_exc())
+    with open(os.path.join(out_dir, 'selbsttest.txt'), 'a', encoding='utf-8') as f:
+        f.write('\n' + '\n'.join(zeilen))
 
 
 if __name__ == "__main__":
