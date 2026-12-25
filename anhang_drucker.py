@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.9.5"
+APP_VERSION = "3.10.0"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -8531,6 +8531,1592 @@ def _init_395b(self, *args, **kwargs):
 
 
 MainWindow.__init__ = _init_395b
+
+# ===========================================================================
+# 3.10: Ausrichtung (Automatisch / Hochformat / Querformat), schlankere
+#       Druckleiste („Drucken“), Copyshop-Erweiterung (Aufträge vom Handy
+#       über PrintPilot Upload)
+# ===========================================================================
+import hashlib as _hl310
+import re as _re310
+import urllib.parse as _up310
+import urllib.request as _ur310
+import urllib.error as _ue310
+
+_AUSRICHTUNGEN = (('auto', 'Automatisch'), ('hoch', 'Hochformat'), ('quer', 'Querformat'))
+_ORIENT_310 = {}                      # 'next': Ausrichtung für den nächsten print_files-Aufruf
+
+_TIP_ORIENT_310 = ('Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\n'
+                   'Hochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.')
+_TIP_PRINT_310 = 'Druckt alle angehakten Anhänge (oder die markierten Zeilen).'
+
+
+_V310_TR = {
+    'en': {
+        'API-Schlüssel:': 'API key:',
+        'Abgelaufen': 'Expired',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Jobs that customers sent from their phone via QR code',
+        'Ausrichtung:': 'Orientation:',
+        'Automatisch': 'Automatic',
+        'Beidseitig': 'Double-sided',
+        'Bitte eine gültige https-Adresse eingeben.': 'Please enter a valid https address.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Please select a job whose files are still available first.',
+        'Copyshop': 'Copy shop',
+        'Copyshop – Aufträge vom Handy': 'Copy shop – jobs from phones',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Copy shop job {nummer} printed ({seiten} pages).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'Copy shop job {nummer} could not be printed.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'Copy shop job {nummer} could not be printed:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Copy shop job {nummer}: printing {datei} …',
+        'Copyshop-Aufträge …': 'Copy shop jobs …',
+        'Copyshop-Erweiterung': 'Copy shop extension',
+        'Copyshop-Erweiterung einschalten': 'Enable copy shop extension',
+        'Datei ist zu groß.': 'File is too large.',
+        'Dateien': 'Files',
+        'Dateien gelöscht': 'Files deleted',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'The API key starts with “ppu_”. You will find it in the shop area of the web app under Settings.',
+        'Druck wurde unterbrochen.': 'Printing was interrupted.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Print jobs that customers send from their phone via QR code (PrintPilot Upload) appear in a separate window and are printed with the customer’s settings.',
+        'Druckeinstellungen': 'Print settings',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Prints the selected jobs with the customer’s settings.',
+        'Eingang': 'Received',
+        'Einseitig': 'Single-sided',
+        'Fehler': 'Error',
+        'Hochformat': 'Portrait',
+        'Jetzt abrufen': 'Check now',
+        'Keine Verbindung:': 'No connection:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'No valid licence – please check your licence.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Customer files are also deleted from this PC {n} minutes after printing – immediately if the customer deletes them.',
+        'Neu': 'New',
+        'Neue Aufträge automatisch drucken': 'Print new jobs automatically',
+        'Neuer Copyshop-Auftrag: {nummern}': 'New copy shop job: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'No access data entered yet: Settings → Copy shop extension.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Checksum mismatch – the file was transferred incompletely.',
+        'Querformat': 'Landscape',
+        'Seiten': 'Pages',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Server address or API key invalid.',
+        'Server-Adresse:': 'Server address:',
+        'Status': 'Status',
+        'Unerwartete Antwort vom Server.': 'Unexpected response from the server.',
+        'Verbinde …': 'Connecting …',
+        'Verbindung fehlgeschlagen:': 'Connection failed:',
+        'Verbindung testen': 'Test connection',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Connected to “{name}” · last checked {zeit}',
+        'Verbunden mit „{name}“.': 'Connected to “{name}”.',
+        'Vom Kunden gelöscht': 'Deleted by customer',
+        'Wird gedruckt': 'Printing',
+        'gespeichert – zum Ändern neu eingeben': 'saved – enter again to change',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} job(s) have not been printed yet. Remove them from the list anyway and delete the files on this PC?',
+        '{n} gedruckt': '{n} printed',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automatic: each page is rotated so that it fills the sheet best.\nPortrait / Landscape: the sheet is always printed in this orientation.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Prints all ticked attachments (or the selected rows).',
+    },
+    'fr': {
+        'API-Schlüssel:': 'Clé API :',
+        'Abgelaufen': 'Expiré',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Commandes envoyées par les clients depuis leur téléphone via QR code',
+        'Ausrichtung:': 'Orientation :',
+        'Automatisch': 'Automatique',
+        'Beidseitig': 'Recto verso',
+        'Bitte eine gültige https-Adresse eingeben.': 'Veuillez saisir une adresse https valide.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Veuillez d’abord sélectionner une commande dont les fichiers sont encore disponibles.',
+        'Copyshop': 'Copyshop',
+        'Copyshop – Aufträge vom Handy': 'Copyshop – commandes depuis le téléphone',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Commande {nummer} imprimée ({seiten} pages).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'La commande {nummer} n’a pas pu être imprimée.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'La commande {nummer} n’a pas pu être imprimée :',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Commande {nummer} : impression de {datei} …',
+        'Copyshop-Aufträge …': 'Commandes Copyshop …',
+        'Copyshop-Erweiterung': 'Extension Copyshop',
+        'Copyshop-Erweiterung einschalten': 'Activer l’extension Copyshop',
+        'Datei ist zu groß.': 'Le fichier est trop volumineux.',
+        'Dateien': 'Fichiers',
+        'Dateien gelöscht': 'Fichiers supprimés',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'La clé API commence par « ppu_ ». Vous la trouverez dans l’espace boutique de l’application web, sous Paramètres.',
+        'Druck wurde unterbrochen.': 'L’impression a été interrompue.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Les travaux d’impression que les clients envoient depuis leur téléphone via QR code (PrintPilot Upload) apparaissent dans une fenêtre séparée et sont imprimés avec les réglages du client.',
+        'Druckeinstellungen': 'Réglages d’impression',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Imprime les commandes sélectionnées avec les réglages du client.',
+        'Eingang': 'Reçue',
+        'Einseitig': 'Recto',
+        'Fehler': 'Erreur',
+        'Hochformat': 'Portrait',
+        'Jetzt abrufen': 'Vérifier maintenant',
+        'Keine Verbindung:': 'Pas de connexion :',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Aucune licence valide – veuillez vérifier la licence.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Les fichiers des clients sont aussi supprimés de ce PC {n} minutes après l’impression – immédiatement si le client les supprime.',
+        'Neu': 'Nouveau',
+        'Neue Aufträge automatisch drucken': 'Imprimer automatiquement les nouvelles commandes',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Nouvelle commande Copyshop : {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Aucun identifiant saisi : Paramètres → Extension Copyshop.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Somme de contrôle incorrecte – le fichier a été transmis de façon incomplète.',
+        'Querformat': 'Paysage',
+        'Seiten': 'Pages',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Adresse du serveur ou clé API invalide.',
+        'Server-Adresse:': 'Adresse du serveur :',
+        'Status': 'Statut',
+        'Unerwartete Antwort vom Server.': 'Réponse inattendue du serveur.',
+        'Verbinde …': 'Connexion …',
+        'Verbindung fehlgeschlagen:': 'Échec de la connexion :',
+        'Verbindung testen': 'Tester la connexion',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Connecté à « {name} » · dernière vérification {zeit}',
+        'Verbunden mit „{name}“.': 'Connecté à « {name} ».',
+        'Vom Kunden gelöscht': 'Supprimée par le client',
+        'Wird gedruckt': 'Impression en cours',
+        'gespeichert – zum Ändern neu eingeben': 'enregistrée – saisir à nouveau pour modifier',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} commande(s) n’ont pas encore été imprimées. Les retirer quand même de la liste et supprimer les fichiers sur ce PC ?',
+        '{n} gedruckt': '{n} imprimées',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automatique : chaque page est tournée pour remplir au mieux la feuille.\nPortrait / Paysage : la feuille est toujours imprimée dans cette orientation.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Imprime toutes les pièces jointes cochées (ou les lignes sélectionnées).',
+    },
+    'es': {
+        'API-Schlüssel:': 'Clave API:',
+        'Abgelaufen': 'Caducado',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Pedidos que los clientes enviaron desde el móvil mediante código QR',
+        'Ausrichtung:': 'Orientación:',
+        'Automatisch': 'Automática',
+        'Beidseitig': 'Doble cara',
+        'Bitte eine gültige https-Adresse eingeben.': 'Introduzca una dirección https válida.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Seleccione primero un pedido cuyos archivos sigan disponibles.',
+        'Copyshop': 'Copistería',
+        'Copyshop – Aufträge vom Handy': 'Copistería – pedidos desde el móvil',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Pedido {nummer} impreso ({seiten} páginas).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'No se pudo imprimir el pedido {nummer}.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'No se pudo imprimir el pedido {nummer}:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Pedido {nummer}: imprimiendo {datei} …',
+        'Copyshop-Aufträge …': 'Pedidos de copistería …',
+        'Copyshop-Erweiterung': 'Extensión de copistería',
+        'Copyshop-Erweiterung einschalten': 'Activar la extensión de copistería',
+        'Datei ist zu groß.': 'El archivo es demasiado grande.',
+        'Dateien': 'Archivos',
+        'Dateien gelöscht': 'Archivos eliminados',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'La clave API empieza por «ppu_». La encontrará en el área de la tienda de la aplicación web, en Ajustes.',
+        'Druck wurde unterbrochen.': 'La impresión se interrumpió.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Los trabajos que los clientes envían desde el móvil mediante código QR (PrintPilot Upload) aparecen en una ventana propia y se imprimen con los ajustes del cliente.',
+        'Druckeinstellungen': 'Ajustes de impresión',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Imprime los pedidos seleccionados con los ajustes del cliente.',
+        'Eingang': 'Recibido',
+        'Einseitig': 'Una cara',
+        'Fehler': 'Error',
+        'Hochformat': 'Vertical',
+        'Jetzt abrufen': 'Consultar ahora',
+        'Keine Verbindung:': 'Sin conexión:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'No hay licencia válida; compruebe la licencia.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Los archivos de los clientes también se eliminan de este PC {n} minutos después de imprimir, y de inmediato si el cliente los elimina.',
+        'Neu': 'Nuevo',
+        'Neue Aufträge automatisch drucken': 'Imprimir automáticamente los pedidos nuevos',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Nuevo pedido de copistería: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Aún no hay datos de acceso: Ajustes → Extensión de copistería.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'La suma de comprobación no coincide: el archivo se transfirió incompleto.',
+        'Querformat': 'Horizontal',
+        'Seiten': 'Páginas',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Dirección del servidor o clave API no válida.',
+        'Server-Adresse:': 'Dirección del servidor:',
+        'Status': 'Estado',
+        'Unerwartete Antwort vom Server.': 'Respuesta inesperada del servidor.',
+        'Verbinde …': 'Conectando …',
+        'Verbindung fehlgeschlagen:': 'Error de conexión:',
+        'Verbindung testen': 'Probar conexión',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Conectado a «{name}» · última consulta {zeit}',
+        'Verbunden mit „{name}“.': 'Conectado a «{name}».',
+        'Vom Kunden gelöscht': 'Eliminado por el cliente',
+        'Wird gedruckt': 'Imprimiendo',
+        'gespeichert – zum Ändern neu eingeben': 'guardada; vuelva a introducirla para cambiarla',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} pedido(s) aún no se han impreso. ¿Quitarlos de todos modos de la lista y eliminar los archivos de este PC?',
+        '{n} gedruckt': '{n} impresas',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automática: cada página se gira para que llene mejor la hoja.\nVertical / Horizontal: la hoja se imprime siempre con esta orientación.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Imprime todos los adjuntos marcados (o las filas seleccionadas).',
+    },
+    'it': {
+        'API-Schlüssel:': 'Chiave API:',
+        'Abgelaufen': 'Scaduto',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Ordini inviati dai clienti dal telefono tramite codice QR',
+        'Ausrichtung:': 'Orientamento:',
+        'Automatisch': 'Automatico',
+        'Beidseitig': 'Fronte/retro',
+        'Bitte eine gültige https-Adresse eingeben.': 'Inserire un indirizzo https valido.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Selezionare prima un ordine i cui file sono ancora disponibili.',
+        'Copyshop': 'Copisteria',
+        'Copyshop – Aufträge vom Handy': 'Copisteria – ordini dal telefono',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Ordine {nummer} stampato ({seiten} pagine).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'Impossibile stampare l’ordine {nummer}.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'Impossibile stampare l’ordine {nummer}:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Ordine {nummer}: stampa di {datei} …',
+        'Copyshop-Aufträge …': 'Ordini copisteria …',
+        'Copyshop-Erweiterung': 'Estensione copisteria',
+        'Copyshop-Erweiterung einschalten': 'Attiva estensione copisteria',
+        'Datei ist zu groß.': 'Il file è troppo grande.',
+        'Dateien': 'File',
+        'Dateien gelöscht': 'File eliminati',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'La chiave API inizia con «ppu_». La trovate nell’area negozio dell’applicazione web, in Impostazioni.',
+        'Druck wurde unterbrochen.': 'La stampa è stata interrotta.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'I lavori di stampa che i clienti inviano dal telefono tramite codice QR (PrintPilot Upload) compaiono in una finestra separata e vengono stampati con le impostazioni del cliente.',
+        'Druckeinstellungen': 'Impostazioni di stampa',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Stampa gli ordini selezionati con le impostazioni del cliente.',
+        'Eingang': 'Ricevuto',
+        'Einseitig': 'Solo fronte',
+        'Fehler': 'Errore',
+        'Hochformat': 'Verticale',
+        'Jetzt abrufen': 'Controlla ora',
+        'Keine Verbindung:': 'Nessuna connessione:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Nessuna licenza valida – controllare la licenza.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'I file dei clienti vengono eliminati anche da questo PC {n} minuti dopo la stampa – subito, se il cliente li elimina.',
+        'Neu': 'Nuovo',
+        'Neue Aufträge automatisch drucken': 'Stampa automaticamente i nuovi ordini',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Nuovo ordine copisteria: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Nessun dato di accesso inserito: Impostazioni → Estensione copisteria.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Checksum errato – il file è stato trasferito in modo incompleto.',
+        'Querformat': 'Orizzontale',
+        'Seiten': 'Pagine',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Indirizzo del server o chiave API non validi.',
+        'Server-Adresse:': 'Indirizzo del server:',
+        'Status': 'Stato',
+        'Unerwartete Antwort vom Server.': 'Risposta inattesa dal server.',
+        'Verbinde …': 'Connessione …',
+        'Verbindung fehlgeschlagen:': 'Connessione non riuscita:',
+        'Verbindung testen': 'Prova connessione',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Connesso a «{name}» · ultimo controllo {zeit}',
+        'Verbunden mit „{name}“.': 'Connesso a «{name}».',
+        'Vom Kunden gelöscht': 'Eliminato dal cliente',
+        'Wird gedruckt': 'In stampa',
+        'gespeichert – zum Ändern neu eingeben': 'salvata – reinserire per modificarla',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} ordine/i non sono ancora stati stampati. Rimuoverli comunque dall’elenco ed eliminare i file su questo PC?',
+        '{n} gedruckt': '{n} stampate',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automatico: ogni pagina viene ruotata in modo da riempire al meglio il foglio.\nVerticale / Orizzontale: il foglio viene sempre stampato con questo orientamento.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Stampa tutti gli allegati spuntati (o le righe selezionate).',
+    },
+    'pt': {
+        'API-Schlüssel:': 'Chave API:',
+        'Abgelaufen': 'Expirado',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Pedidos que os clientes enviaram do telemóvel por código QR',
+        'Ausrichtung:': 'Orientação:',
+        'Automatisch': 'Automática',
+        'Beidseitig': 'Frente e verso',
+        'Bitte eine gültige https-Adresse eingeben.': 'Introduza um endereço https válido.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Selecione primeiro um pedido cujos ficheiros ainda estejam disponíveis.',
+        'Copyshop': 'Reprografia',
+        'Copyshop – Aufträge vom Handy': 'Reprografia – pedidos do telemóvel',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Pedido {nummer} impresso ({seiten} páginas).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'Não foi possível imprimir o pedido {nummer}.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'Não foi possível imprimir o pedido {nummer}:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Pedido {nummer}: a imprimir {datei} …',
+        'Copyshop-Aufträge …': 'Pedidos da reprografia …',
+        'Copyshop-Erweiterung': 'Extensão de reprografia',
+        'Copyshop-Erweiterung einschalten': 'Ativar extensão de reprografia',
+        'Datei ist zu groß.': 'O ficheiro é demasiado grande.',
+        'Dateien': 'Ficheiros',
+        'Dateien gelöscht': 'Ficheiros eliminados',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'A chave API começa por «ppu_». Encontra-a na área da loja da aplicação web, em Definições.',
+        'Druck wurde unterbrochen.': 'A impressão foi interrompida.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Os trabalhos que os clientes enviam do telemóvel por código QR (PrintPilot Upload) aparecem numa janela própria e são impressos com as definições do cliente.',
+        'Druckeinstellungen': 'Definições de impressão',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Imprime os pedidos selecionados com as definições do cliente.',
+        'Eingang': 'Recebido',
+        'Einseitig': 'Só frente',
+        'Fehler': 'Erro',
+        'Hochformat': 'Vertical',
+        'Jetzt abrufen': 'Verificar agora',
+        'Keine Verbindung:': 'Sem ligação:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Sem licença válida – verifique a licença.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Os ficheiros dos clientes também são eliminados deste PC {n} minutos após a impressão – de imediato, se o cliente os eliminar.',
+        'Neu': 'Novo',
+        'Neue Aufträge automatisch drucken': 'Imprimir automaticamente pedidos novos',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Novo pedido da reprografia: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Ainda sem dados de acesso: Definições → Extensão de reprografia.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'A soma de verificação não coincide – o ficheiro foi transferido de forma incompleta.',
+        'Querformat': 'Horizontal',
+        'Seiten': 'Páginas',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Endereço do servidor ou chave API inválidos.',
+        'Server-Adresse:': 'Endereço do servidor:',
+        'Status': 'Estado',
+        'Unerwartete Antwort vom Server.': 'Resposta inesperada do servidor.',
+        'Verbinde …': 'A ligar …',
+        'Verbindung fehlgeschlagen:': 'Falha na ligação:',
+        'Verbindung testen': 'Testar ligação',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Ligado a «{name}» · última verificação {zeit}',
+        'Verbunden mit „{name}“.': 'Ligado a «{name}».',
+        'Vom Kunden gelöscht': 'Eliminado pelo cliente',
+        'Wird gedruckt': 'A imprimir',
+        'gespeichert – zum Ändern neu eingeben': 'guardada – introduza de novo para alterar',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} pedido(s) ainda não foram impressos. Retirá-los mesmo assim da lista e eliminar os ficheiros neste PC?',
+        '{n} gedruckt': '{n} impressas',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automática: cada página é rodada para preencher melhor a folha.\nVertical / Horizontal: a folha é sempre impressa nesta orientação.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Imprime todos os anexos assinalados (ou as linhas selecionadas).',
+    },
+    'nl': {
+        'API-Schlüssel:': 'API-sleutel:',
+        'Abgelaufen': 'Verlopen',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Opdrachten die klanten via QR-code vanaf hun telefoon hebben gestuurd',
+        'Ausrichtung:': 'Afdrukstand:',
+        'Automatisch': 'Automatisch',
+        'Beidseitig': 'Dubbelzijdig',
+        'Bitte eine gültige https-Adresse eingeben.': 'Voer een geldig https-adres in.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Selecteer eerst een opdracht waarvan de bestanden nog beschikbaar zijn.',
+        'Copyshop': 'Copyshop',
+        'Copyshop – Aufträge vom Handy': 'Copyshop – opdrachten vanaf de telefoon',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Opdracht {nummer} afgedrukt ({seiten} pagina’s).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'Opdracht {nummer} kon niet worden afgedrukt.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'Opdracht {nummer} kon niet worden afgedrukt:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Opdracht {nummer}: {datei} wordt afgedrukt …',
+        'Copyshop-Aufträge …': 'Copyshop-opdrachten …',
+        'Copyshop-Erweiterung': 'Copyshop-uitbreiding',
+        'Copyshop-Erweiterung einschalten': 'Copyshop-uitbreiding inschakelen',
+        'Datei ist zu groß.': 'Bestand is te groot.',
+        'Dateien': 'Bestanden',
+        'Dateien gelöscht': 'Bestanden verwijderd',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'De API-sleutel begint met „ppu_”. U vindt hem in het winkelgedeelte van de webapp onder Instellingen.',
+        'Druck wurde unterbrochen.': 'Het afdrukken is onderbroken.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Afdrukopdrachten die klanten via QR-code vanaf hun telefoon sturen (PrintPilot Upload), verschijnen in een apart venster en worden met de instellingen van de klant afgedrukt.',
+        'Druckeinstellungen': 'Afdrukinstellingen',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Drukt de geselecteerde opdrachten af met de instellingen van de klant.',
+        'Eingang': 'Ontvangen',
+        'Einseitig': 'Enkelzijdig',
+        'Fehler': 'Fout',
+        'Hochformat': 'Staand',
+        'Jetzt abrufen': 'Nu ophalen',
+        'Keine Verbindung:': 'Geen verbinding:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Geen geldige licentie – controleer de licentie.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Klantbestanden worden {n} minuten na het afdrukken ook van deze pc verwijderd – direct als de klant ze verwijdert.',
+        'Neu': 'Nieuw',
+        'Neue Aufträge automatisch drucken': 'Nieuwe opdrachten automatisch afdrukken',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Nieuwe copyshop-opdracht: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Nog geen toegangsgegevens ingevoerd: Instellingen → Copyshop-uitbreiding.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Controlesom klopt niet – het bestand is onvolledig overgedragen.',
+        'Querformat': 'Liggend',
+        'Seiten': 'Pagina’s',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Serveradres of API-sleutel ongeldig.',
+        'Server-Adresse:': 'Serveradres:',
+        'Status': 'Status',
+        'Unerwartete Antwort vom Server.': 'Onverwacht antwoord van de server.',
+        'Verbinde …': 'Verbinden …',
+        'Verbindung fehlgeschlagen:': 'Verbinding mislukt:',
+        'Verbindung testen': 'Verbinding testen',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Verbonden met „{name}” · laatst gecontroleerd {zeit}',
+        'Verbunden mit „{name}“.': 'Verbonden met „{name}”.',
+        'Vom Kunden gelöscht': 'Door klant verwijderd',
+        'Wird gedruckt': 'Wordt afgedrukt',
+        'gespeichert – zum Ändern neu eingeben': 'opgeslagen – opnieuw invoeren om te wijzigen',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} opdracht(en) zijn nog niet afgedrukt. Toch uit de lijst verwijderen en de bestanden op deze pc wissen?',
+        '{n} gedruckt': '{n} afgedrukt',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automatisch: elke pagina wordt zo gedraaid dat ze het vel zo goed mogelijk vult.\nStaand / Liggend: het vel wordt altijd in deze stand bedrukt.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Drukt alle aangevinkte bijlagen af (of de geselecteerde rijen).',
+    },
+    'pl': {
+        'API-Schlüssel:': 'Klucz API:',
+        'Abgelaufen': 'Wygasło',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Zlecenia wysłane przez klientów z telefonu za pomocą kodu QR',
+        'Ausrichtung:': 'Orientacja:',
+        'Automatisch': 'Automatycznie',
+        'Beidseitig': 'Dwustronnie',
+        'Bitte eine gültige https-Adresse eingeben.': 'Wpisz prawidłowy adres https.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Najpierw wybierz zlecenie, którego pliki są jeszcze dostępne.',
+        'Copyshop': 'Punkt ksero',
+        'Copyshop – Aufträge vom Handy': 'Punkt ksero – zlecenia z telefonu',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Zlecenie {nummer} wydrukowane ({seiten} stron).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'Nie udało się wydrukować zlecenia {nummer}.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'Nie udało się wydrukować zlecenia {nummer}:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Zlecenie {nummer}: drukowanie {datei} …',
+        'Copyshop-Aufträge …': 'Zlecenia punktu ksero …',
+        'Copyshop-Erweiterung': 'Rozszerzenie dla punktu ksero',
+        'Copyshop-Erweiterung einschalten': 'Włącz rozszerzenie dla punktu ksero',
+        'Datei ist zu groß.': 'Plik jest za duży.',
+        'Dateien': 'Pliki',
+        'Dateien gelöscht': 'Pliki usunięte',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'Klucz API zaczyna się od „ppu_”. Znajdziesz go w strefie sklepu aplikacji webowej, w Ustawieniach.',
+        'Druck wurde unterbrochen.': 'Drukowanie zostało przerwane.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Zlecenia druku wysyłane przez klientów z telefonu za pomocą kodu QR (PrintPilot Upload) pojawiają się w osobnym oknie i są drukowane z ustawieniami klienta.',
+        'Druckeinstellungen': 'Ustawienia druku',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Drukuje zaznaczone zlecenia z ustawieniami klienta.',
+        'Eingang': 'Odebrano',
+        'Einseitig': 'Jednostronnie',
+        'Fehler': 'Błąd',
+        'Hochformat': 'Pionowo',
+        'Jetzt abrufen': 'Pobierz teraz',
+        'Keine Verbindung:': 'Brak połączenia:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Brak ważnej licencji – sprawdź licencję.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Pliki klientów są usuwane także z tego komputera {n} minut po wydruku – od razu, jeśli klient je usunie.',
+        'Neu': 'Nowe',
+        'Neue Aufträge automatisch drucken': 'Automatycznie drukuj nowe zlecenia',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Nowe zlecenie punktu ksero: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Nie wpisano jeszcze danych dostępu: Ustawienia → Rozszerzenie dla punktu ksero.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Suma kontrolna się nie zgadza – plik został przesłany niekompletnie.',
+        'Querformat': 'Poziomo',
+        'Seiten': 'Strony',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Nieprawidłowy adres serwera lub klucz API.',
+        'Server-Adresse:': 'Adres serwera:',
+        'Status': 'Status',
+        'Unerwartete Antwort vom Server.': 'Nieoczekiwana odpowiedź serwera.',
+        'Verbinde …': 'Łączenie …',
+        'Verbindung fehlgeschlagen:': 'Połączenie nieudane:',
+        'Verbindung testen': 'Testuj połączenie',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Połączono z „{name}” · ostatnie sprawdzenie {zeit}',
+        'Verbunden mit „{name}“.': 'Połączono z „{name}”.',
+        'Vom Kunden gelöscht': 'Usunięte przez klienta',
+        'Wird gedruckt': 'Drukowanie',
+        'gespeichert – zum Ändern neu eingeben': 'zapisany – wpisz ponownie, aby zmienić',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} zlecenie/zlecenia nie zostały jeszcze wydrukowane. Mimo to usunąć je z listy i skasować pliki na tym komputerze?',
+        '{n} gedruckt': '{n} wydrukowano',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Automatycznie: każda strona jest obracana tak, by jak najlepiej wypełnić arkusz.\nPionowo / Poziomo: arkusz jest zawsze drukowany w tej orientacji.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Drukuje wszystkie zaznaczone załączniki (lub wybrane wiersze).',
+    },
+    'ru': {
+        'API-Schlüssel:': 'API-ключ:',
+        'Abgelaufen': 'Истёк',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Заказы, отправленные клиентами с телефона по QR-коду',
+        'Ausrichtung:': 'Ориентация:',
+        'Automatisch': 'Автоматически',
+        'Beidseitig': 'Двусторонняя',
+        'Bitte eine gültige https-Adresse eingeben.': 'Введите корректный адрес https.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Сначала выберите заказ, файлы которого ещё доступны.',
+        'Copyshop': 'Копицентр',
+        'Copyshop – Aufträge vom Handy': 'Копицентр – заказы с телефона',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': 'Заказ {nummer} напечатан ({seiten} стр.).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': 'Не удалось напечатать заказ {nummer}.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': 'Не удалось напечатать заказ {nummer}:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': 'Заказ {nummer}: печать {datei} …',
+        'Copyshop-Aufträge …': 'Заказы копицентра …',
+        'Copyshop-Erweiterung': 'Расширение для копицентра',
+        'Copyshop-Erweiterung einschalten': 'Включить расширение для копицентра',
+        'Datei ist zu groß.': 'Файл слишком большой.',
+        'Dateien': 'Файлы',
+        'Dateien gelöscht': 'Файлы удалены',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'API-ключ начинается с «ppu_». Он находится в разделе магазина веб-приложения, в настройках.',
+        'Druck wurde unterbrochen.': 'Печать была прервана.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Задания печати, которые клиенты отправляют с телефона по QR-коду (PrintPilot Upload), появляются в отдельном окне и печатаются с настройками клиента.',
+        'Druckeinstellungen': 'Настройки печати',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Печатает выбранные заказы с настройками клиента.',
+        'Eingang': 'Получен',
+        'Einseitig': 'Односторонняя',
+        'Fehler': 'Ошибка',
+        'Hochformat': 'Книжная',
+        'Jetzt abrufen': 'Проверить сейчас',
+        'Keine Verbindung:': 'Нет соединения:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Нет действующей лицензии – проверьте лицензию.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Файлы клиентов удаляются и с этого ПК через {n} мин. после печати – сразу, если клиент их удалит.',
+        'Neu': 'Новый',
+        'Neue Aufträge automatisch drucken': 'Печатать новые заказы автоматически',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Новый заказ копицентра: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Данные доступа ещё не введены: Настройки → Расширение для копицентра.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Контрольная сумма не совпадает – файл передан не полностью.',
+        'Querformat': 'Альбомная',
+        'Seiten': 'Страницы',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Неверный адрес сервера или API-ключ.',
+        'Server-Adresse:': 'Адрес сервера:',
+        'Status': 'Статус',
+        'Unerwartete Antwort vom Server.': 'Неожиданный ответ сервера.',
+        'Verbinde …': 'Подключение …',
+        'Verbindung fehlgeschlagen:': 'Ошибка подключения:',
+        'Verbindung testen': 'Проверить соединение',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': 'Подключено к «{name}» · последняя проверка {zeit}',
+        'Verbunden mit „{name}“.': 'Подключено к «{name}».',
+        'Vom Kunden gelöscht': 'Удалён клиентом',
+        'Wird gedruckt': 'Печатается',
+        'gespeichert – zum Ändern neu eingeben': 'сохранён – введите снова, чтобы изменить',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': 'Заказов, ещё не напечатанных: {n}. Всё равно убрать их из списка и удалить файлы на этом ПК?',
+        '{n} gedruckt': 'напечатано: {n}',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Автоматически: каждая страница поворачивается так, чтобы лучше заполнить лист.\nКнижная / Альбомная: лист всегда печатается в этой ориентации.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'Печатает все отмеченные вложения (или выделенные строки).',
+    },
+    'tr': {
+        'API-Schlüssel:': 'API anahtarı:',
+        'Abgelaufen': 'Süresi doldu',
+        'Aufträge, die Kunden per QR-Code vom Handy gesendet haben': 'Müşterilerin QR kodla telefondan gönderdiği siparişler',
+        'Ausrichtung:': 'Yönlendirme:',
+        'Automatisch': 'Otomatik',
+        'Beidseitig': 'Çift taraflı',
+        'Bitte eine gültige https-Adresse eingeben.': 'Lütfen geçerli bir https adresi girin.',
+        'Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.': 'Lütfen önce dosyaları hâlâ mevcut olan bir sipariş seçin.',
+        'Copyshop': 'Fotokopici',
+        'Copyshop – Aufträge vom Handy': 'Fotokopici – telefondan gelen siparişler',
+        'Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).': '{nummer} numaralı sipariş yazdırıldı ({seiten} sayfa).',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.': '{nummer} numaralı sipariş yazdırılamadı.',
+        'Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:': '{nummer} numaralı sipariş yazdırılamadı:',
+        'Copyshop-Auftrag {nummer}: drucke {datei} …': '{nummer} numaralı sipariş: {datei} yazdırılıyor …',
+        'Copyshop-Aufträge …': 'Fotokopici siparişleri …',
+        'Copyshop-Erweiterung': 'Fotokopici eklentisi',
+        'Copyshop-Erweiterung einschalten': 'Fotokopici eklentisini aç',
+        'Datei ist zu groß.': 'Dosya çok büyük.',
+        'Dateien': 'Dosyalar',
+        'Dateien gelöscht': 'Dosyalar silindi',
+        'Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.': 'API anahtarı „ppu_“ ile başlar. Web uygulamasının mağaza alanında, Ayarlar bölümünde bulabilirsiniz.',
+        'Druck wurde unterbrochen.': 'Yazdırma kesildi.',
+        'Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.': 'Müşterilerin QR kodla telefondan gönderdiği yazdırma işleri (PrintPilot Upload) ayrı bir pencerede görünür ve müşterinin ayarlarıyla yazdırılır.',
+        'Druckeinstellungen': 'Yazdırma ayarları',
+        'Druckt die markierten Aufträge mit den Einstellungen des Kunden.': 'Seçili siparişleri müşterinin ayarlarıyla yazdırır.',
+        'Eingang': 'Geliş',
+        'Einseitig': 'Tek taraflı',
+        'Fehler': 'Hata',
+        'Hochformat': 'Dikey',
+        'Jetzt abrufen': 'Şimdi kontrol et',
+        'Keine Verbindung:': 'Bağlantı yok:',
+        'Keine gültige Lizenz – bitte Lizenz prüfen.': 'Geçerli lisans yok – lütfen lisansı kontrol edin.',
+        'Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.': 'Müşteri dosyaları yazdırmadan {n} dakika sonra bu bilgisayardan da silinir – müşteri silerse hemen.',
+        'Neu': 'Yeni',
+        'Neue Aufträge automatisch drucken': 'Yeni siparişleri otomatik yazdır',
+        'Neuer Copyshop-Auftrag: {nummern}': 'Yeni fotokopici siparişi: {nummern}',
+        'Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.': 'Henüz erişim bilgisi girilmedi: Ayarlar → Fotokopici eklentisi.',
+        'Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.': 'Sağlama toplamı uyuşmuyor – dosya eksik aktarıldı.',
+        'Querformat': 'Yatay',
+        'Seiten': 'Sayfalar',
+        'Server-Adresse oder API-Schlüssel ungültig.': 'Sunucu adresi veya API anahtarı geçersiz.',
+        'Server-Adresse:': 'Sunucu adresi:',
+        'Status': 'Durum',
+        'Unerwartete Antwort vom Server.': 'Sunucudan beklenmeyen yanıt.',
+        'Verbinde …': 'Bağlanıyor …',
+        'Verbindung fehlgeschlagen:': 'Bağlantı başarısız:',
+        'Verbindung testen': 'Bağlantıyı test et',
+        'Verbunden mit „{name}“ · zuletzt geprüft {zeit}': '„{name}“ ile bağlı · son kontrol {zeit}',
+        'Verbunden mit „{name}“.': '„{name}“ ile bağlandı.',
+        'Vom Kunden gelöscht': 'Müşteri tarafından silindi',
+        'Wird gedruckt': 'Yazdırılıyor',
+        'gespeichert – zum Ändern neu eingeben': 'kayıtlı – değiştirmek için yeniden girin',
+        '{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?': '{n} sipariş henüz yazdırılmadı. Yine de listeden kaldırılsın ve bu bilgisayardaki dosyalar silinsin mi?',
+        '{n} gedruckt': '{n} yazdırıldı',
+        'Automatisch: Jede Seite wird so gedreht, dass sie das Blatt am besten ausfüllt.\nHochformat / Querformat: Das Blatt wird immer in dieser Ausrichtung bedruckt.': 'Otomatik: Her sayfa, kâğıdı en iyi dolduracak şekilde döndürülür.\nDikey / Yatay: Kâğıt her zaman bu yönde yazdırılır.',
+        'Druckt alle angehakten Anhänge (oder die markierten Zeilen).': 'İşaretli tüm ekleri (veya seçili satırları) yazdırır.',
+    },
+}
+try:
+    for _lang, _d in _V310_TR.items():
+        for _k, _t in _d.items():
+            sprachen.TR.setdefault(_lang, {}).setdefault(_k, _t)
+except Exception:
+    traceback.print_exc()
+
+
+
+def _ausrichtung(win):
+    cmb = getattr(win, 'cmb_orient', None)
+    v = cmb.currentData() if cmb is not None else None
+    return v if v in ('auto', 'hoch', 'quer') else 'auto'
+
+
+def print_files(printer, files, auto_rotate=True, grayscale=False, header=None, orientation=None, duplex=None):
+    o = orientation or _ORIENT_310.pop('next', None) or 'auto'
+    d = _ORIENT_310.pop('duplex', None)
+    if duplex is None:
+        duplex = d
+    if duplex is None:
+        duplex = printer.duplex() not in (QPrinter.DuplexNone,)
+    _ORIENT_310['zuletzt'] = {'ausrichtung': o, 'duplex': bool(duplex)}     # für Tests/Fehlersuche
+    if o in ('hoch', 'quer'):
+        auto_rotate = False              # feste Ausrichtung: Inhalt nicht drehen, nur einpassen
+        try:
+            printer.setPageOrientation(QPageLayout.Landscape if o == 'quer' else QPageLayout.Portrait)
+        except Exception:
+            pass
+    if _gdi_ok(printer):
+        job = None
+        try:
+            import windruck as _wd
+            job = _wd.Job(printer.printerName(), printer.docName(), printer.copyCount(),
+                          printer.collateCopies(), not grayscale, bool(duplex), None,
+                          landscape=(o == 'quer')).open()
+        except Exception:
+            traceback.print_exc()          # Treiber/GDI nicht nutzbar → Druck über Qt
+            job = None
+        if job is not None:
+            return _gdi_print_files(job, files, auto_rotate, grayscale, header)
+    if not grayscale:
+        try:
+            printer.setColorMode(QPrinter.Color)
+        except Exception:
+            pass
+    return _print_files_38(printer, files, auto_rotate=auto_rotate, grayscale=grayscale, header=header)
+
+
+_new_printer_39 = _new_printer
+
+
+def _new_printer(self, template=None):
+    pr = _new_printer_39(self, template)
+    o = _ausrichtung(self)
+    if template is not None:
+        try:
+            if template.pageLayout().orientation() == QPageLayout.Landscape:
+                o = 'quer'
+            elif o == 'quer':
+                o = 'hoch'               # im Druckdialog auf Hochformat umgestellt
+        except Exception:
+            pass
+    _ORIENT_310['next'] = o
+    if template is not None:
+        _ORIENT_310['duplex'] = template.duplex() not in (QPrinter.DuplexNone,)
+    else:
+        cbd = getattr(self, 'cb_duplex', None)
+        _ORIENT_310['duplex'] = bool(cbd is not None and cbd.isChecked())
+    if o in ('hoch', 'quer'):
+        try:
+            pr.setPageOrientation(QPageLayout.Landscape if o == 'quer' else QPageLayout.Portrait)
+        except Exception:
+            pass
+    return pr
+
+
+# ---------------------------------------------------------------------------
+# Copyshop-Erweiterung: Verbindung zu PrintPilot Upload
+# ---------------------------------------------------------------------------
+CS_STANDARD_URL = 'https://printpilot-mail.de/druck/'
+_CS_TYPEN = {'application/pdf': ('PDF', '.pdf'), 'image/jpeg': ('JPEG', '.jpg'), 'image/png': ('PNG', '.png')}
+_CS_MAX_DATEI = 150 * 1024 * 1024
+
+
+class CsFehler(Exception):
+    def __init__(self, text, code=0, kennung=''):
+        super().__init__(text)
+        self.code, self.kennung = code, kennung
+
+
+def cs_basis_url(text):
+    """Server-Adresse prüfen und vereinheitlichen; None, wenn ungültig."""
+    u = (text or '').strip()
+    if not u:
+        return None
+    if '://' not in u:
+        u = 'https://' + u
+    p = _up310.urlsplit(u)
+    lokal = p.hostname in ('localhost', '127.0.0.1', '::1')
+    if p.scheme != 'https' and not (p.scheme == 'http' and lokal):
+        return None
+    if not p.hostname:
+        return None
+    pfad = p.path or '/'
+    if pfad.lower().endswith('.php'):
+        pfad = pfad.rsplit('/', 1)[0] + '/'
+    if not pfad.endswith('/'):
+        pfad += '/'
+    return _up310.urlunsplit((p.scheme, p.netloc, pfad, '', ''))
+
+
+def cs_key_ok(key):
+    return bool(_re310.fullmatch(r'ppu_[a-f0-9]{48}', key or ''))
+
+
+def cs_anfrage(basis, key, aktion, methode='GET', params=None, daten=None, roh=False, timeout=25):
+    q = {'aktion': aktion}
+    q.update(params or {})
+    url = _up310.urljoin(basis, 'api.php') + '?' + _up310.urlencode(q)
+    body = None
+    if daten is not None:
+        body = json.dumps(daten).encode('utf-8')
+    elif methode == 'POST':
+        body = b''
+    req = _ur310.Request(url, data=body, method=methode, headers={
+        'Authorization': 'Bearer ' + key, 'X-Api-Key': key,
+        'Content-Type': 'application/json', 'Accept': 'application/json',
+        'User-Agent': f'PrintPilotMail/{APP_VERSION}'})
+    try:
+        with _ur310.urlopen(req, timeout=timeout) as r:
+            inhalt = r.read(_CS_MAX_DATEI + 1)
+            if len(inhalt) > _CS_MAX_DATEI:
+                raise CsFehler(_('Datei ist zu groß.'))
+            if roh:
+                return inhalt, dict(r.headers)
+            data = json.loads(inhalt.decode('utf-8'))
+    except _ue310.HTTPError as e:
+        text, kennung = '', ''
+        try:
+            d = json.loads(e.read(65536).decode('utf-8'))
+            text, kennung = str(d.get('meldung') or ''), str(d.get('fehler') or '')
+        except Exception:
+            pass
+        raise CsFehler(text or f'HTTP {e.code}', e.code, kennung)
+    except CsFehler:
+        raise
+    except Exception as e:
+        raise CsFehler(str(getattr(e, 'reason', '') or e) or e.__class__.__name__)
+    if not isinstance(data, dict) or not data.get('ok'):
+        raise CsFehler(str((data or {}).get('meldung') or _('Unerwartete Antwort vom Server.')))
+    return data
+
+
+def cs_ordner():
+    return os.path.join(data_dir(), 'copyshop')
+
+
+def cs_dateien_loeschen(job):
+    for f in job.get('dateien', []):
+        p = f.get('pfad')
+        if p and os.path.isfile(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    d = job.get('ordner')
+    if d and os.path.isdir(d):
+        shutil.rmtree(d, ignore_errors=True)
+    job['dateien_weg'] = True
+
+
+def cs_abruf(basis, key, bekannte, pruefen, ausstehend, progress=None):
+    """Hintergrund: Status melden, neue Aufträge laden, Zustand alter Aufträge prüfen.
+    bekannte: ids, die schon lokal liegen (nur noch „abgeholt“ melden)."""
+    erg = {'neu': [], 'zustand': {}, 'gemeldet': [], 'info': None, 'meldefehler': []}
+    for m in ausstehend:                       # Statusmeldungen zuerst
+        try:
+            cs_anfrage(basis, key, 'status', 'POST', {'id': m['id']},
+                       {'status': m['status'], 'seiten': m.get('seiten'), 'meldung': m.get('meldung', '')})
+            erg['gemeldet'].append(m)
+        except CsFehler as e:
+            if e.code in (404, 410):           # Auftrag weg → Meldung erledigt
+                erg['gemeldet'].append(m)
+                erg['zustand'][m['id']] = 'geloescht' if e.kennung == 'vom_kunden_geloescht' else 'weg'
+            else:
+                erg['meldefehler'].append(m)
+    erg['info'] = cs_anfrage(basis, key, 'info', timeout=15)
+    liste = cs_anfrage(basis, key, 'auftraege')
+    for a in liste.get('auftraege', []):
+        aid = str(a.get('id') or '')
+        if not _re310.fullmatch(r'[a-f0-9]{24}', aid):
+            continue
+        if aid in bekannte:
+            cs_anfrage(basis, key, 'abgeholt', 'POST', {'id': aid})
+            continue
+        ordner = os.path.join(cs_ordner(), aid)
+        os.makedirs(ordner, exist_ok=True)
+        dateien = []
+        for d in a.get('dateien', []):
+            typ = _CS_TYPEN.get(d.get('typ'))
+            if not typ:
+                continue
+            inhalt, _h = cs_anfrage(basis, key, 'datei', params={'id': aid, 'nr': d.get('nr')}, roh=True, timeout=120)
+            if _hl310.sha256(inhalt).hexdigest() != (d.get('sha256') or ''):
+                raise CsFehler(_('Prüfsumme stimmt nicht – Datei wurde unvollständig übertragen.'))
+            pfad = os.path.join(ordner, f"{int(d.get('nr') or 0)}{typ[1]}")
+            with open(pfad, 'wb') as fh:
+                fh.write(inhalt)
+            dateien.append({'nr': d.get('nr'), 'name': str(d.get('name') or os.path.basename(pfad))[:120],
+                            'typ': typ[0], 'pfad': pfad, 'seiten': d.get('seiten')})
+        cs_anfrage(basis, key, 'abgeholt', 'POST', {'id': aid})
+        o = a.get('optionen') or {}
+        erg['neu'].append({
+            'id': aid, 'nummer': str(a.get('nummer') or '?')[:8], 'erstellt': a.get('erstellt') or '',
+            'eingang': datetime.now().isoformat(timespec='seconds'),
+            'optionen': {'kopien': max(1, min(99, int(o.get('kopien') or 1))),
+                         'farbe': 'farbe' if o.get('farbe') == 'farbe' else 'sw',
+                         'seiten': 'beidseitig' if o.get('seiten') == 'beidseitig' else 'einseitig',
+                         'format': o.get('format') if o.get('format') in ('hoch', 'quer') else 'auto'},
+            'seiten_gesamt': a.get('seiten_gesamt'), 'dateien': dateien, 'ordner': ordner,
+            'status': 'neu', 'dateien_weg': False})
+    if pruefen:
+        erg['zustand'].update(cs_anfrage(basis, key, 'zustand', params={'ids': ','.join(pruefen[:200])}).get('zustand') or {})
+    return erg
+
+
+def _cs_optionen_text(o):
+    teile = [f"{int(o.get('kopien', 1))}×",
+             _('Farbe') if o.get('farbe') == 'farbe' else _('Schwarzweiß'),
+             _('Beidseitig') if o.get('seiten') == 'beidseitig' else _('Einseitig'),
+             _(dict(_AUSRICHTUNGEN).get(o.get('format'), 'Automatisch'))]
+    return ' · '.join(teile)
+
+
+_CS_STATUS_TEXT = {'neu': 'Neu', 'druckt': 'Wird gedruckt', 'gedruckt': 'Gedruckt', 'fehler': 'Fehler',
+                   'kunde_geloescht': 'Vom Kunden gelöscht', 'abgelaufen': 'Abgelaufen'}
+
+
+class CopyshopWindow(QWidget):
+    """Eigenes Fenster mit den Aufträgen, die Kunden per QR-Code vom Handy senden."""
+
+    COLS = ('Nr.', 'Eingang', 'Dateien', 'Seiten', 'Druckeinstellungen', 'Status')
+
+    def __init__(self, win):
+        super().__init__(win, Qt.Window)
+        self.win = win
+        self.setWindowTitle(_('Copyshop – Aufträge vom Handy') + ' – ' + APP_NAME)
+        try:
+            self.setWindowIcon(app_icon())
+        except Exception:
+            pass
+        self.resize(1000, 480)
+        lay = QVBoxLayout(self)
+
+        top = QHBoxLayout()
+        self.lbl_verbindung = QLabel('')
+        self.lbl_verbindung.setTextFormat(Qt.PlainText)      # Shop-Name kommt vom Server
+        self.lbl_verbindung.setWordWrap(True)
+        self.btn_abrufen = QPushButton(_('Jetzt abrufen'))
+        self.btn_abrufen.clicked.connect(lambda: cs_tick(self.win, sofort=True))
+        top.addWidget(self.lbl_verbindung, 1)
+        top.addWidget(self.btn_abrufen)
+        lay.addLayout(top)
+
+        self.table = QTableWidget(0, len(self.COLS))
+        self.table.setHorizontalHeaderLabels([_(c) for c in self.COLS])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
+        hh = self.table.horizontalHeader()
+        for c in range(len(self.COLS)):
+            hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(2, QHeaderView.Stretch)
+        self.table.itemSelectionChanged.connect(self.knoepfe)
+        lay.addWidget(self.table, 1)
+
+        unten = QHBoxLayout()
+        unten.addWidget(QLabel(_('Drucker:')))
+        self.cmb_drucker = QComboBox()
+        _kurze_druckerwahl(self.cmb_drucker)
+        namen = QPrinterInfo.availablePrinterNames()
+        self.cmb_drucker.addItems(namen or [_('(kein Drucker gefunden)')])
+        want = win.settings.get('copyshop_drucker') or win.cmb_printer.currentText()
+        if want in namen:
+            self.cmb_drucker.setCurrentText(want)
+        _druckertip(self.cmb_drucker)
+        self.cmb_drucker.currentTextChanged.connect(self._drucker_gewaehlt)
+        unten.addWidget(self.cmb_drucker)
+        self.cb_auto = QCheckBox(_('Neue Aufträge automatisch drucken'))
+        self.cb_auto.setChecked(bool(win.settings.get('copyshop_auto', False)))
+        self.cb_auto.toggled.connect(self._auto_gewaehlt)
+        unten.addWidget(self.cb_auto)
+        unten.addStretch(1)
+        self.btn_entfernen = QPushButton(_('Aus Liste entfernen'))
+        self.btn_entfernen.clicked.connect(self.entfernen)
+        self.btn_drucken = QPushButton(_('Drucken'))
+        self.btn_drucken.setStyleSheet('font-weight: bold; padding: 6px 18px;')
+        self.btn_drucken.setToolTip(_('Druckt die markierten Aufträge mit den Einstellungen des Kunden.'))
+        self.btn_drucken.clicked.connect(self.drucken)
+        unten.addWidget(self.btn_entfernen)
+        unten.addWidget(self.btn_drucken)
+        lay.addLayout(unten)
+
+        self.lbl_hinweis = QLabel('')
+        self.lbl_hinweis.setWordWrap(True)
+        self.lbl_hinweis.setStyleSheet('color: gray;')
+        lay.addWidget(self.lbl_hinweis)
+        self.aktualisieren()
+
+    def _drucker_gewaehlt(self, name):
+        self.win.settings['copyshop_drucker'] = name
+        save_json(SETTINGS_FILE(), self.win.settings)
+
+    def _auto_gewaehlt(self, an):
+        self.win.settings['copyshop_auto'] = bool(an)
+        save_json(SETTINGS_FILE(), self.win.settings)
+        if an:
+            QTimer.singleShot(0, lambda: cs_auto_drucken(self.win))
+
+    def gewaehlte(self):
+        ids = {self.table.item(i.row(), 0).data(Qt.UserRole) for i in self.table.selectionModel().selectedRows()}
+        return [j for j in self.win._cs_jobs if j['id'] in ids]
+
+    def knoepfe(self):
+        sel = self.gewaehlte()
+        self.btn_drucken.setEnabled(any(not j.get('dateien_weg') for j in sel))
+        self.btn_entfernen.setEnabled(bool(sel))
+
+    def aktualisieren(self):
+        w = self.win
+        ids = {j['id'] for j in self.gewaehlte()}
+        self.table.setRowCount(0)
+        for j in w._cs_jobs:
+            r = self.table.rowCount()
+            self.table.insertRow(r)
+            try:
+                eingang = datetime.fromisoformat(j.get('eingang') or j.get('erstellt')).strftime('%d.%m. %H:%M')
+            except Exception:
+                eingang = ''
+            namen = ', '.join(f.get('name', '') for f in j.get('dateien', []))
+            if j.get('dateien_weg'):
+                namen = _('Dateien gelöscht') + (f' ({namen})' if namen and j.get('status') != 'kunde_geloescht' else '')
+            seiten = j.get('seiten_gesamt')
+            if j.get('seiten_gedruckt') is not None:
+                seiten_txt = _('{n} gedruckt').format(n=j['seiten_gedruckt'])
+            else:
+                seiten_txt = str(seiten) if seiten else '–'
+            status = _(_CS_STATUS_TEXT.get(j.get('status'), j.get('status') or ''))
+            if j.get('status') == 'fehler' and j.get('fehler'):
+                status += ': ' + j['fehler'][:80]
+            werte = (j.get('nummer', ''), eingang, namen, seiten_txt, _cs_optionen_text(j.get('optionen', {})), status)
+            for c, v in enumerate(werte):
+                it = QTableWidgetItem(v)
+                if c == 0:
+                    it.setData(Qt.UserRole, j['id'])
+                    f = it.font()
+                    f.setBold(True)
+                    f.setPointSizeF(f.pointSizeF() * 1.25)
+                    it.setFont(f)
+                if c == 2:
+                    it.setToolTip(namen)
+                if j.get('dateien_weg'):
+                    it.setForeground(Qt.gray)
+                elif c == 5 and j.get('status') == 'neu':
+                    f = it.font()
+                    f.setBold(True)
+                    it.setFont(f)
+                self.table.setItem(r, c, it)
+            if j['id'] in ids:
+                self.table.selectRow(r)
+        if not ids:
+            for r, j in enumerate(w._cs_jobs):
+                if j.get('status') in ('neu', 'fehler') and not j.get('dateien_weg'):
+                    self.table.selectRow(r)
+                    break
+        minuten = int((w._cs_info or {}).get('loeschen_nach_druck_minuten') or 15)
+        self.lbl_hinweis.setText(_('Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.').format(n=minuten))
+        self.verbindung_zeigen()
+        self.knoepfe()
+
+    def verbindung_zeigen(self):
+        w = self.win
+        if not cs_konfiguriert(w.settings):
+            t = _('Noch keine Zugangsdaten eingetragen: Einstellungen → Copyshop-Erweiterung.')
+            farbe = '#b06000'
+        elif w._cs_fehler:
+            t = _('Keine Verbindung:') + ' ' + w._cs_fehler
+            farbe = '#c62828'
+        elif w._cs_zuletzt:
+            name = ((w._cs_info or {}).get('shop') or {}).get('name') or ''
+            t = _('Verbunden mit „{name}“ · zuletzt geprüft {zeit}').format(name=name, zeit=w._cs_zuletzt.strftime('%H:%M:%S'))
+            farbe = '#2e7d32'
+        else:
+            t = _('Verbinde …')
+            farbe = 'gray'
+        self.lbl_verbindung.setText(t)
+        self.lbl_verbindung.setStyleSheet(f'color: {farbe};')
+
+    def drucken(self):
+        jobs = [j for j in self.gewaehlte() if not j.get('dateien_weg')]
+        if not jobs:
+            QMessageBox.information(self, APP_NAME, _('Bitte zuerst einen Auftrag mit vorhandenen Dateien auswählen.'))
+            return
+        for j in jobs:
+            if not cs_drucken(self.win, j, interaktiv=True, parent=self):
+                break
+
+    def entfernen(self):
+        jobs = self.gewaehlte()
+        if not jobs:
+            return
+        offen = [j for j in jobs if j.get('status') in ('neu', 'fehler') and not j.get('dateien_weg')]
+        if offen and QMessageBox.question(
+                self, APP_NAME, _('{n} Auftrag/Aufträge wurden noch nicht gedruckt. Trotzdem aus der Liste entfernen und die Dateien auf diesem PC löschen?').format(n=len(offen)),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        for j in jobs:
+            cs_dateien_loeschen(j)
+            self.win._cs_jobs.remove(j)
+        cs_speichern(self.win)
+        cs_anzeige(self.win)
+
+    def closeEvent(self, ev):
+        ev.ignore()
+        self.hide()          # Abruf läuft weiter; wieder öffnen über „Copyshop“
+
+
+def cs_konfiguriert(settings):
+    return bool(settings.get('copyshop_an') and cs_basis_url(settings.get('copyshop_url') or CS_STANDARD_URL)
+                and settings.get('copyshop_key'))
+
+
+def cs_zugang(settings):
+    basis = cs_basis_url(settings.get('copyshop_url') or CS_STANDARD_URL)
+    try:
+        key = unprotect_secret(settings.get('copyshop_key') or '')
+    except Exception:
+        key = ''
+    return basis, key
+
+
+def cs_laden(win):
+    win._cs_jobs = []
+    data = load_json(os.path.join(cs_ordner(), 'auftraege.json'), {})
+    for j in (data.get('auftraege') if isinstance(data, dict) else None) or []:
+        if isinstance(j, dict) and j.get('id'):
+            if j.get('status') == 'druckt':
+                j['status'] = 'fehler'
+                j['fehler'] = _('Druck wurde unterbrochen.')
+            win._cs_jobs.append(j)
+    win._cs_pending = list(data.get('ausstehend') or []) if isinstance(data, dict) else []
+
+
+def cs_speichern(win):
+    try:
+        os.makedirs(cs_ordner(), exist_ok=True)
+        save_json(os.path.join(cs_ordner(), 'auftraege.json'),
+                  {'auftraege': win._cs_jobs, 'ausstehend': win._cs_pending})
+    except Exception:
+        traceback.print_exc()
+
+
+def cs_melden(win, job, status, seiten=None, meldung=''):
+    win._cs_pending = [m for m in win._cs_pending if m['id'] != job['id']]   # nur der neueste Stand zählt
+    win._cs_pending.append({'id': job['id'], 'status': status, 'seiten': seiten, 'meldung': meldung[:200]})
+    cs_speichern(win)
+    QTimer.singleShot(50, lambda: cs_tick(win, sofort=True))
+
+
+def cs_aufraeumen(win):
+    """Lokale Dateien 15 Minuten (laut Server) nach dem Druck löschen, Einträge nach 24 h entfernen."""
+    minuten = int((win._cs_info or {}).get('loeschen_nach_druck_minuten') or 15)
+    jetzt = datetime.now()
+    geaendert = False
+    for j in list(win._cs_jobs):
+        try:
+            if not j.get('dateien_weg') and j.get('gedruckt_am'):
+                if (jetzt - datetime.fromisoformat(j['gedruckt_am'])).total_seconds() >= minuten * 60:
+                    cs_dateien_loeschen(j)
+                    geaendert = True
+            alt = datetime.fromisoformat(j.get('eingang') or j.get('erstellt') or jetzt.isoformat())
+            if alt.tzinfo is not None:
+                alt = alt.replace(tzinfo=None)
+            if (jetzt - alt).total_seconds() > 24 * 3600:
+                cs_dateien_loeschen(j)
+                win._cs_jobs.remove(j)
+                geaendert = True
+        except Exception:
+            traceback.print_exc()
+    # verwaiste Ordner (z. B. nach einem Absturz)
+    try:
+        bekannt = {j['id'] for j in win._cs_jobs}
+        for name in os.listdir(cs_ordner()):
+            p = os.path.join(cs_ordner(), name)
+            if os.path.isdir(p) and name not in bekannt:
+                shutil.rmtree(p, ignore_errors=True)
+    except OSError:
+        pass
+    if geaendert:
+        cs_speichern(win)
+    return geaendert
+
+
+def cs_tick(win, sofort=False):
+    if not cs_konfiguriert(win.settings):
+        cs_anzeige(win)
+        return
+    if win._cs_laeuft:
+        if sofort:
+            win._cs_nochmal = True
+        return
+    basis, key = cs_zugang(win.settings)
+    if not basis or not key:
+        win._cs_fehler = _('Server-Adresse oder API-Schlüssel ungültig.')
+        cs_anzeige(win)
+        return
+    cs_aufraeumen(win)
+    bekannte = {j['id'] for j in win._cs_jobs}
+    pruefen = [j['id'] for j in win._cs_jobs if not j.get('dateien_weg')]
+    ausstehend = list(win._cs_pending)
+    win._cs_laeuft = True
+    w = Worker(cs_abruf, basis, key, bekannte, pruefen, ausstehend)
+
+    def fertig(erg):
+        win._cs_laeuft = False
+        win._cs_fehler = ''
+        win._cs_zuletzt = datetime.now()
+        win._cs_info = erg.get('info') or win._cs_info
+        gemeldet = {(m['id'], m['status']) for m in erg.get('gemeldet', [])}
+        win._cs_pending = [m for m in win._cs_pending if (m['id'], m['status']) not in gemeldet]
+        neu = erg.get('neu') or []
+        win._cs_jobs = neu[::-1] + win._cs_jobs if neu else win._cs_jobs
+        for aid, z in (erg.get('zustand') or {}).items():
+            for j in win._cs_jobs:
+                if j['id'] == aid and not j.get('dateien_weg') and z in ('geloescht', 'weg'):
+                    cs_dateien_loeschen(j)
+                    j['status'] = 'kunde_geloescht' if z == 'geloescht' else (
+                        j['status'] if j.get('status') == 'gedruckt' else 'abgelaufen')
+        cs_speichern(win)
+        cs_anzeige(win)
+        if neu:
+            _cs_neu_melden(win, neu)
+        if win._cs_nochmal:
+            win._cs_nochmal = False
+            QTimer.singleShot(300, lambda: cs_tick(win))
+
+    def fehler(msg):
+        win._cs_laeuft = False
+        win._cs_fehler = msg
+        cs_anzeige(win)
+
+    w.signals.done.connect(fertig)
+    w.signals.error.connect(fehler)
+    win._cs_worker = w
+    win.pool.start(w)
+
+
+def _cs_neu_melden(win, neu):
+    nummern = ', '.join(j['nummer'] for j in neu)
+    try:
+        if win.tray:
+            win.tray.showMessage(APP_NAME, _('Neuer Copyshop-Auftrag: {nummern}').format(nummern=nummern), app_icon(), 8000)
+    except Exception:
+        pass
+    try:
+        QApplication.beep()
+    except Exception:
+        pass
+    cs_fenster(win, nach_vorne=True)
+    if win.settings.get('copyshop_auto'):
+        QTimer.singleShot(200, lambda: cs_auto_drucken(win))
+
+
+def cs_auto_drucken(win):
+    for j in list(win._cs_jobs)[::-1]:          # älteste zuerst
+        if j.get('status') == 'neu' and not j.get('dateien_weg'):
+            if not cs_drucken(win, j, interaktiv=False):
+                break
+
+
+def _cs_drucker(win, job):
+    """QPrinter für einen Copyshop-Auftrag mit den Einstellungen des Kunden."""
+    o = job.get('optionen', {})
+    pr = QPrinter(QPrinter.HighResolution)
+    name = ''
+    fw = win._cs_win
+    if fw is not None:
+        name = fw.cmb_drucker.currentText()
+    name = name or win.settings.get('copyshop_drucker') or win.cmb_printer.currentText()
+    if name in QPrinterInfo.availablePrinterNames():
+        pr.setPrinterName(name)
+    pr.setCopyCount(int(o.get('kopien', 1)))
+    pr.setCollateCopies(True)
+    pr.setColorMode(QPrinter.Color if o.get('farbe') == 'farbe' else QPrinter.GrayScale)
+    pr.setDuplex(QPrinter.DuplexLongSide if o.get('seiten') == 'beidseitig' else QPrinter.DuplexNone)
+    pr.setFullPage(False)
+    return pr
+
+
+def cs_drucken(win, job, interaktiv=True, parent=None):
+    """Druckt einen Auftrag wie E-Mail-Anhänge (je Datei ein Druckauftrag). True = weiter."""
+    if interaktiv:
+        if not win.check_license():
+            return False
+    elif not getattr(win.lic, 'may_print', False):
+        job['status'] = 'fehler'
+        job['fehler'] = _('Keine gültige Lizenz – bitte Lizenz prüfen.')
+        cs_anzeige(win)
+        return False
+    dateien = [f for f in job.get('dateien', []) if os.path.isfile(f.get('pfad', ''))]
+    if not dateien:
+        cs_dateien_loeschen(job)
+        cs_anzeige(win)
+        return True
+    o = job.get('optionen', {})
+    job['status'] = 'druckt'
+    job.pop('fehler', None)
+    cs_melden(win, job, 'druckt', 0)
+    cs_anzeige(win)
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    gesamt, fehler = 0, ''
+    try:
+        for f in dateien:
+            win.status(_('Copyshop-Auftrag {nummer}: drucke {datei} …').format(nummer=job['nummer'], datei=f['name']))
+            QApplication.processEvents()
+            pr = _cs_drucker(win, job)
+            pr.setDocName(f"{job['nummer']} {f['name']}")
+            n = print_files(pr, [(f['pfad'], f['typ'])], grayscale=(o.get('farbe') != 'farbe'),
+                            header=None, orientation=o.get('format') or 'auto',
+                            duplex=(o.get('seiten') == 'beidseitig'))
+            del pr
+            gesamt += int(n or f.get('seiten') or 0)
+            QApplication.processEvents()
+            _QThread.msleep(150)
+    except Exception as e:
+        traceback.print_exc()
+        fehler = str(e) or e.__class__.__name__
+    finally:
+        QApplication.restoreOverrideCursor()
+    if fehler:
+        job['status'] = 'fehler'
+        job['fehler'] = fehler
+        cs_melden(win, job, 'fehler', None, fehler)
+        win.status(_('Copyshop-Auftrag {nummer} konnte nicht gedruckt werden.').format(nummer=job['nummer']))
+        cs_anzeige(win)
+        if interaktiv:
+            QMessageBox.warning(parent or win, APP_NAME, _('Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:').format(nummer=job['nummer']) + '\n\n' + fehler)
+        return False
+    seiten = gesamt * int(o.get('kopien', 1))
+    job['status'] = 'gedruckt'
+    job['seiten_gedruckt'] = seiten
+    job['gedruckt_am'] = datetime.now().isoformat(timespec='seconds')
+    cs_melden(win, job, 'gedruckt', seiten)
+    win.status(_('Copyshop-Auftrag {nummer} gedruckt ({seiten} Seiten).').format(nummer=job['nummer'], seiten=seiten))
+    cs_anzeige(win)
+    try:
+        QTimer.singleShot(500, _trim_memory)
+    except Exception:
+        pass
+    return True
+
+
+def cs_anzeige(win):
+    offen = sum(1 for j in getattr(win, '_cs_jobs', []) if j.get('status') in ('neu', 'fehler') and not j.get('dateien_weg'))
+    b = getattr(win, 'btn_copyshop', None)
+    if b is not None:
+        b.setText(_('Copyshop') + (f' ({offen})' if offen else ''))
+        b.setStyleSheet('font-weight: bold; color: #c62828;' if offen else '')
+    if getattr(win, '_cs_win', None) is not None:
+        win._cs_win.aktualisieren()
+
+
+def cs_fenster(win, nach_vorne=False):
+    if not win.settings.get('copyshop_an'):
+        return
+    if win._cs_win is None:
+        win._cs_win = CopyshopWindow(win)
+    win._cs_win.aktualisieren()
+    if win._cs_win.isMinimized():
+        win._cs_win.showNormal()
+    win._cs_win.show()
+    if nach_vorne:
+        win._cs_win.raise_()
+        win._cs_win.activateWindow()
+
+
+def cs_anwenden(win):
+    """Nach Start oder Einstellungen: Abruf starten/stoppen, Knopf und Fenster ein-/ausblenden."""
+    an = bool(win.settings.get('copyshop_an'))
+    for w in (getattr(win, 'btn_copyshop', None), getattr(win, 'act_copyshop', None)):
+        if w is not None:
+            w.setVisible(an)
+    if an:
+        if not win._cs_timer.isActive():
+            win._cs_timer.start(8000)
+        cs_anzeige(win)
+        QTimer.singleShot(200, lambda: cs_tick(win, sofort=True))
+    else:
+        win._cs_timer.stop()
+        if win._cs_win is not None:
+            win._cs_win.hide()
+
+
+# ---------------------------------------------------------------------------
+# Druckleiste und Hauptfenster
+# ---------------------------------------------------------------------------
+def _kurze_druckerwahl(cmb):
+    """Druckerwahl schmal halten: Name wird gekürzt angezeigt, ganze Namen in der Liste."""
+    cmb.setMinimumWidth(0)
+    cmb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    cmb.setMinimumContentsLength(14)
+    cmb.setMaximumWidth(cmb.fontMetrics().horizontalAdvance('M' * 13) + 40)
+
+
+def _druckertip(cmb):
+    def upd(_t=None):
+        cmb.setToolTip(_('Drucker:') + ' ' + cmb.currentText())
+        try:
+            v = cmb.view()
+            breit = max((cmb.fontMetrics().horizontalAdvance(cmb.itemText(i)) for i in range(cmb.count())), default=0)
+            v.setMinimumWidth(breit + 40)
+        except Exception:
+            pass
+    cmb.currentTextChanged.connect(upd)
+    upd()
+
+
+_init_310_prev = MainWindow.__init__
+
+
+def _init_310(self, *args, **kwargs):
+    # Copyshop-Zustand vor dem Rest anlegen (Signale können früh feuern)
+    self._cs_jobs, self._cs_pending, self._cs_info = [], [], {}
+    self._cs_win, self._cs_laeuft, self._cs_nochmal = None, False, False
+    self._cs_fehler, self._cs_zuletzt, self._cs_worker = '', None, None
+    _init_310_prev(self, *args, **kwargs)
+    # 1 Druckleiste: Ausrichtung, kürzere Druckerwahl, „Drucken“
+    try:
+        lay = self.cmb_color.parentWidget().layout()
+        self.lbl_orient = QLabel(_('Ausrichtung:'))
+        self.cmb_orient = QComboBox()
+        for key, label in _AUSRICHTUNGEN:
+            self.cmb_orient.addItem(_(label), key)
+        self.cmb_orient.setCurrentIndex(max(0, self.cmb_orient.findData(self.settings.get('ausrichtung') or 'auto')))
+        tip = _(_TIP_ORIENT_310)
+        self.cmb_orient.setToolTip(tip)
+        self.lbl_orient.setToolTip(tip)
+        i = lay.indexOf(self.cmb_color)
+        lay.insertWidget(i + 1, self.lbl_orient)
+        lay.insertWidget(i + 2, self.cmb_orient)
+
+        def orient_merken(_i):
+            self.settings['ausrichtung'] = self.cmb_orient.currentData()
+            self.save_settings()
+        self.cmb_orient.currentIndexChanged.connect(orient_merken)
+    except Exception:
+        traceback.print_exc()
+    try:
+        _kurze_druckerwahl(self.cmb_printer)
+        _druckertip(self.cmb_printer)
+        cbd = getattr(self, 'cb_duplex', None)
+        if cbd is not None:
+            cbd.setText(_('Beidseitig'))
+    except Exception:
+        traceback.print_exc()
+    try:
+        self.btn_print.setText(_('Drucken'))
+        self.btn_print.setToolTip(_(_TIP_PRINT_310))
+        _with_key(self.btn_print, 'Ctrl+P')
+        self.btn_print.setStyleSheet('font-weight: bold; padding: 6px 18px;')
+    except Exception:
+        traceback.print_exc()
+    # 2 Copyshop: Knopf oben, Menüeintrag, Abruf-Zeitgeber
+    try:
+        self._cs_timer = QTimer(self)
+        self._cs_timer.timeout.connect(lambda: cs_tick(self))
+        cs_laden(self)
+        self.btn_copyshop = QPushButton(_('Copyshop'))
+        self.btn_copyshop.setToolTip(_('Aufträge, die Kunden per QR-Code vom Handy gesendet haben'))
+        self.btn_copyshop.clicked.connect(lambda: cs_fenster(self, nach_vorne=True))
+        zeile = None
+        for lay2 in self.findChildren(QHBoxLayout):
+            if lay2.indexOf(self.btn_refresh) >= 0:
+                zeile = lay2
+                break
+        if zeile is not None:
+            pos = zeile.indexOf(self.sp_auto) if zeile.indexOf(self.sp_auto) >= 0 else zeile.indexOf(self.btn_refresh)
+            zeile.insertSpacing(pos + 1, 16)
+            zeile.insertWidget(pos + 2, self.btn_copyshop)
+        self.btn_copyshop.setVisible(False)
+        for m in self.menuBar().actions():
+            menu = m.menu()
+            if menu is not None and m.text() == _('&Datei'):
+                self.act_copyshop = QAction(_('Copyshop-Aufträge …'), self)
+                self.act_copyshop.triggered.connect(lambda _c=False: cs_fenster(self, nach_vorne=True))
+                acts = menu.actions()
+                menu.insertAction(acts[1] if len(acts) > 1 else None, self.act_copyshop)
+                break
+        cs_anwenden(self)
+        if self.settings.get('copyshop_an'):
+            QTimer.singleShot(1500, lambda: self.isVisible() and cs_fenster(self))
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_310
+
+_on_settings_310_prev = MainWindow.on_settings
+
+
+def _on_settings_310(self, *args, **kwargs):
+    r = _on_settings_310_prev(self, *args, **kwargs)
+    try:
+        cs_anwenden(self)
+        if self.settings.get('copyshop_an') and cs_konfiguriert(self.settings):
+            cs_fenster(self, nach_vorne=True)
+    except Exception:
+        traceback.print_exc()
+    return r
+
+
+MainWindow.on_settings = _on_settings_310
+
+_settings_init_310_prev = SettingsDialog.__init__
+
+
+def _settings_init_310(self, parent, settings):
+    _settings_init_310_prev(self, parent, settings)
+    try:
+        lay = self.layout()
+        g = QGroupBox(_('Copyshop-Erweiterung'))
+        gv = QVBoxLayout(g)
+        self.cb_cs = QCheckBox(_('Copyshop-Erweiterung einschalten'))
+        self.cb_cs.setChecked(bool(settings.get('copyshop_an')))
+        gv.addWidget(self.cb_cs)
+        hint = QLabel(_('Druckaufträge, die Kunden per QR-Code vom Handy senden (PrintPilot Upload), erscheinen in einem eigenen Fenster und werden mit den Einstellungen des Kunden gedruckt.'))
+        hint.setWordWrap(True)
+        hint.setStyleSheet('color: gray;')
+        gv.addWidget(hint)
+        f = QFormLayout()
+        self.ed_cs_url = QLineEdit(settings.get('copyshop_url') or CS_STANDARD_URL)
+        self.ed_cs_url.setPlaceholderText(CS_STANDARD_URL)
+        self.ed_cs_key = QLineEdit()
+        self.ed_cs_key.setEchoMode(QLineEdit.Password)
+        self.ed_cs_key.setPlaceholderText(_('gespeichert – zum Ändern neu eingeben') if settings.get('copyshop_key') else 'ppu_…')
+        self.ed_cs_key.setToolTip(_('Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.'))
+        f.addRow(_('Server-Adresse:'), self.ed_cs_url)
+        f.addRow(_('API-Schlüssel:'), self.ed_cs_key)
+        gv.addLayout(f)
+        row = QHBoxLayout()
+        self.btn_cs_test = QPushButton(_('Verbindung testen'))
+        self.lbl_cs_test = QLabel('')
+        self.lbl_cs_test.setTextFormat(Qt.PlainText)
+        self.lbl_cs_test.setWordWrap(True)
+        row.addWidget(self.btn_cs_test)
+        row.addWidget(self.lbl_cs_test, 1)
+        gv.addLayout(row)
+        self.btn_cs_test.clicked.connect(lambda: _cs_testen(self))
+
+        def schalten(an):
+            for w in (self.ed_cs_url, self.ed_cs_key, self.btn_cs_test):
+                w.setEnabled(an)
+        self.cb_cs.toggled.connect(schalten)
+        schalten(self.cb_cs.isChecked())
+        lay.insertWidget(max(0, lay.count() - 1), g)
+        _settings_scroll_310(self)
+    except Exception:
+        traceback.print_exc()
+
+
+def _settings_scroll_310(dlg):
+    """Inhalt des Einstellungsfensters in einen Bildlauf-Bereich legen (kleine Bildschirme)."""
+    from PySide6.QtWidgets import QScrollArea, QFrame
+    lay = dlg.layout()
+    inhalt = QWidget()
+    il = QVBoxLayout(inhalt)
+    il.setContentsMargins(0, 0, 6, 0)
+    while lay.count() > 1:
+        it = lay.takeAt(0)
+        if it.widget() is not None:
+            il.addWidget(it.widget())
+        elif it.layout() is not None:
+            il.addLayout(it.layout())
+        else:
+            il.addItem(it)
+    il.addStretch(1)
+    sc = QScrollArea()
+    sc.setWidgetResizable(True)
+    sc.setFrameShape(QFrame.NoFrame)
+    sc.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    sc.setWidget(inhalt)
+    lay.insertWidget(0, sc, 1)
+    try:
+        frei = dlg.screen().availableGeometry().height() if dlg.screen() else 800
+    except Exception:
+        frei = 800
+    hoch = inhalt.sizeHint().height() + 80
+    breit = max(dlg.minimumWidth(), inhalt.sizeHint().width() + 40)
+    sc.setMinimumWidth(inhalt.sizeHint().width() + 12)
+    dlg.resize(breit, min(hoch, int(frei * 0.9)))
+
+
+def _cs_dialog_werte(dlg):
+    basis = cs_basis_url(dlg.ed_cs_url.text())
+    key = dlg.ed_cs_key.text().strip()
+    if not key and dlg.settings.get('copyshop_key'):
+        try:
+            key = unprotect_secret(dlg.settings['copyshop_key'])
+        except Exception:
+            key = ''
+    return basis, key
+
+
+def _cs_testen(dlg):
+    basis, key = _cs_dialog_werte(dlg)
+    if not basis:
+        dlg.lbl_cs_test.setText(_('Bitte eine gültige https-Adresse eingeben.'))
+        dlg.lbl_cs_test.setStyleSheet('color: #c62828;')
+        return
+    if not cs_key_ok(key):
+        dlg.lbl_cs_test.setText(_('Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.'))
+        dlg.lbl_cs_test.setStyleSheet('color: #c62828;')
+        return
+    QApplication.setOverrideCursor(Qt.WaitCursor)
+    try:
+        info = cs_anfrage(basis, key, 'info', timeout=12)
+        name = (info.get('shop') or {}).get('name') or ''
+        dlg.lbl_cs_test.setText(_('Verbunden mit „{name}“.').format(name=name))
+        dlg.lbl_cs_test.setStyleSheet('color: #2e7d32;')
+    except CsFehler as e:
+        dlg.lbl_cs_test.setText(_('Verbindung fehlgeschlagen:') + ' ' + str(e))
+        dlg.lbl_cs_test.setStyleSheet('color: #c62828;')
+    finally:
+        QApplication.restoreOverrideCursor()
+
+
+SettingsDialog.__init__ = _settings_init_310
+
+_settings_ok_310_prev = SettingsDialog.on_ok
+
+
+def _settings_ok_310(self):
+    try:
+        if hasattr(self, 'cb_cs'):
+            s = self.settings
+            an = self.cb_cs.isChecked()
+            basis, key = _cs_dialog_werte(self)
+            if an:
+                if not basis:
+                    QMessageBox.warning(self, APP_NAME, _('Bitte eine gültige https-Adresse eingeben.'))
+                    return
+                if not cs_key_ok(key):
+                    QMessageBox.warning(self, APP_NAME, _('Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.'))
+                    return
+            s['copyshop_an'] = an
+            if basis:
+                s['copyshop_url'] = basis
+            neu = self.ed_cs_key.text().strip()
+            if neu and cs_key_ok(neu):
+                s['copyshop_key'] = protect_secret(neu)
+    except Exception:
+        traceback.print_exc()
+    return _settings_ok_310_prev(self)
+
+
+SettingsDialog.on_ok = _settings_ok_310
+
+
+# Bedienungsanleitung: Knopf heißt jetzt „Drucken“
+def _fix_manual_310():
+    try:
+        for lang, secs in sprachen.MANUAL.items():
+            tr = sprachen.TR.get(lang, {}) if lang != 'de' else {}
+            alt = tr.get('Angehakte drucken', 'Angehakte drucken')
+            neu = tr.get('Drucken', 'Drucken')
+            for i, (head, bullets) in enumerate(secs):
+                secs[i] = (head, [b.replace('„' + alt + '“', '„' + neu + '“').replace('"' + alt + '"', '"' + neu + '"')
+                                  .replace('«' + alt + '»', '«' + neu + '»').replace('« ' + alt + ' »', '« ' + neu + ' »')
+                                  .replace(alt, neu) for b in bullets])
+    except Exception:
+        traceback.print_exc()
+
+
+_fix_manual_310()
+
+# ---- Selbsttest 3.10: Ausrichtung (Qt und Windows-GDI) ------------------------
+_selftest_39 = selftest
+
+
+def selftest(out_dir):
+    _selftest_39(out_dir)
+    zeilen = []
+    try:
+        from PIL import Image
+        import pypdfium2 as _pdfium
+        bild = os.path.join(out_dir, 'quer.png')
+        Image.new('RGB', (900, 450), (20, 20, 200)).save(bild)
+        erg = []
+        for o in ('auto', 'hoch', 'quer'):
+            out = os.path.join(out_dir, 'ausrichtung_%s.pdf' % o)
+            pr = QPrinter(QPrinter.HighResolution)
+            pr.setOutputFormat(QPrinter.PdfFormat)
+            pr.setOutputFileName(out)
+            print_files(pr, [(bild, 'PNG')], orientation=o)
+            del pr
+            d = _pdfium.PdfDocument(out)
+            w_, h_ = d[0].get_size()
+            d.close()
+            erg.append(w_ > h_)
+        if erg != [False, False, True]:
+            raise RuntimeError('quer-Seiten: %r' % erg)
+        zeilen.append('ausrichtung ok')
+    except Exception:
+        zeilen.append('ausrichtung FEHLER\n' + traceback.format_exc())
+    if os.name == 'nt':
+        try:
+            name = 'Microsoft Print to PDF'
+            if name in QPrinterInfo.availablePrinterNames():
+                import windruck as _wd
+                job = _wd.Job(name, 'Ausrichtung', 1, True, True, False, os.path.join(out_dir, 'gdi_quer.pdf'),
+                              landscape=True).open()
+                breit, hoch = job.width, job.height
+                job.close()
+                if breit <= hoch:
+                    raise RuntimeError('Querformat nicht übernommen: %dx%d' % (breit, hoch))
+                zeilen.append('windruck-quer ok, %dx%d' % (breit, hoch))
+        except Exception:
+            zeilen.append('windruck-quer FEHLER\n' + traceback.format_exc())
+    with open(os.path.join(out_dir, 'selbsttest.txt'), 'a', encoding='utf-8') as f:
+        f.write('\n' + '\n'.join(zeilen))
+
+_MANUAL_310 = {'de': ('Copyshop-Erweiterung (Aufträge vom Handy)', ['Kunden scannen im Laden einen QR-Code und senden ihre Dateien mit Kopien, Farbe, ein-/beidseitig und Ausrichtung an PrintPilot Upload.', 'Einschalten unter Einstellungen → Copyshop-Erweiterung: Server-Adresse und API-Schlüssel aus dem Shop-Bereich eintragen, „Verbindung testen“.', 'Die Aufträge erscheinen im Fenster „Copyshop“ und werden mit den Einstellungen des Kunden gedruckt – auf Wunsch automatisch. Der Kunde sieht den Druckstatus auf seinem Handy.', '„Ausrichtung“ in der Druckleiste: Automatisch dreht jede Seite passend zum Blatt, Hochformat/Querformat bedruckt das Blatt immer so.']), 'en': ('Copy shop extension (jobs from phones)', ['Customers scan a QR code in the shop and send their files with copies, colour, single/double-sided and orientation to PrintPilot Upload.', 'Turn it on under Settings → Copy shop extension: enter the server address and the API key from the shop area, then “Test connection”.', 'Jobs appear in the “Copy shop” window and are printed with the customer’s settings – automatically if you like. The customer sees the print status on their phone.', '“Orientation” in the print bar: Automatic rotates each page to suit the sheet, Portrait/Landscape always prints the sheet that way.']), 'fr': ('Extension Copyshop (commandes depuis le téléphone)', ['Les clients scannent un QR code en boutique et envoient leurs fichiers (copies, couleur, recto/recto verso, orientation) à PrintPilot Upload.', 'Activation : Paramètres → Extension Copyshop ; saisir l’adresse du serveur et la clé API de l’espace boutique, puis « Tester la connexion ».', 'Les commandes apparaissent dans la fenêtre « Copyshop » et sont imprimées avec les réglages du client, automatiquement si souhaité. Le client voit l’état sur son téléphone.', '« Orientation » dans la barre d’impression : Automatique tourne chaque page selon la feuille, Portrait/Paysage imprime toujours ainsi.']), 'es': ('Extensión de copistería (pedidos desde el móvil)', ['Los clientes escanean un código QR en la tienda y envían sus archivos con copias, color, una/doble cara y orientación a PrintPilot Upload.', 'Actívela en Ajustes → Extensión de copistería: introduzca la dirección del servidor y la clave API del área de la tienda y pulse «Probar conexión».', 'Los pedidos aparecen en la ventana «Copistería» y se imprimen con los ajustes del cliente, automáticamente si lo desea. El cliente ve el estado en su móvil.', '«Orientación» en la barra de impresión: Automática gira cada página según la hoja; Vertical/Horizontal imprime siempre así.']), 'it': ('Estensione copisteria (ordini dal telefono)', ['I clienti scansionano un codice QR in negozio e inviano i file con copie, colore, fronte/retro e orientamento a PrintPilot Upload.', 'Attivazione: Impostazioni → Estensione copisteria; inserire indirizzo del server e chiave API dall’area negozio, poi «Prova connessione».', 'Gli ordini compaiono nella finestra «Copisteria» e vengono stampati con le impostazioni del cliente, anche automaticamente. Il cliente vede lo stato sul telefono.', '«Orientamento» nella barra di stampa: Automatico ruota ogni pagina in base al foglio, Verticale/Orizzontale stampa sempre così.']), 'pt': ('Extensão de reprografia (pedidos do telemóvel)', ['Os clientes leem um código QR na loja e enviam os ficheiros com cópias, cor, frente/frente e verso e orientação para o PrintPilot Upload.', 'Ative em Definições → Extensão de reprografia: introduza o endereço do servidor e a chave API da área da loja e clique em «Testar ligação».', 'Os pedidos aparecem na janela «Reprografia» e são impressos com as definições do cliente, automaticamente se quiser. O cliente vê o estado no telemóvel.', '«Orientação» na barra de impressão: Automática roda cada página conforme a folha; Vertical/Horizontal imprime sempre assim.']), 'nl': ('Copyshop-uitbreiding (opdrachten vanaf de telefoon)', ['Klanten scannen in de winkel een QR-code en sturen hun bestanden met kopieën, kleur, enkel-/dubbelzijdig en afdrukstand naar PrintPilot Upload.', 'Inschakelen via Instellingen → Copyshop-uitbreiding: serveradres en API-sleutel uit het winkelgedeelte invoeren, dan „Verbinding testen”.', 'Opdrachten verschijnen in het venster „Copyshop” en worden met de instellingen van de klant afgedrukt – desgewenst automatisch. De klant ziet de status op zijn telefoon.', '„Afdrukstand” in de afdrukbalk: Automatisch draait elke pagina passend bij het vel, Staand/Liggend drukt het vel altijd zo af.']), 'pl': ('Rozszerzenie dla punktu ksero (zlecenia z telefonu)', ['Klienci skanują w sklepie kod QR i wysyłają pliki z liczbą kopii, kolorem, drukiem jedno-/dwustronnym i orientacją do PrintPilot Upload.', 'Włączanie: Ustawienia → Rozszerzenie dla punktu ksero; wpisz adres serwera i klucz API ze strefy sklepu, potem „Testuj połączenie”.', 'Zlecenia pojawiają się w oknie „Punkt ksero” i są drukowane z ustawieniami klienta – na życzenie automatycznie. Klient widzi status na telefonie.', '„Orientacja” na pasku druku: Automatycznie obraca każdą stronę do arkusza, Pionowo/Poziomo zawsze drukuje arkusz w ten sposób.']), 'ru': ('Расширение для копицентра (заказы с телефона)', ['Клиенты сканируют QR-код в магазине и отправляют файлы с числом копий, цветом, одно-/двусторонней печатью и ориентацией в PrintPilot Upload.', 'Включение: Настройки → Расширение для копицентра; введите адрес сервера и API-ключ из раздела магазина, затем «Проверить соединение».', 'Заказы появляются в окне «Копицентр» и печатаются с настройками клиента – при желании автоматически. Клиент видит статус на телефоне.', '«Ориентация» на панели печати: «Автоматически» поворачивает страницу под лист, «Книжная/Альбомная» всегда печатает так.']), 'tr': ('Fotokopici eklentisi (telefondan siparişler)', ['Müşteriler dükkânda bir QR kod tarar ve dosyalarını kopya sayısı, renk, tek/çift taraf ve yönlendirmeyle PrintPilot Upload’a gönderir.', 'Açmak için: Ayarlar → Fotokopici eklentisi; mağaza alanındaki sunucu adresini ve API anahtarını girin, ardından „Bağlantıyı test et“.', 'Siparişler „Fotokopici“ penceresinde görünür ve müşterinin ayarlarıyla yazdırılır – istenirse otomatik. Müşteri durumu telefonunda görür.', 'Yazdırma çubuğundaki „Yönlendirme“: Otomatik her sayfayı kâğıda göre döndürür, Dikey/Yatay kâğıdı her zaman öyle yazdırır.'])}
+try:
+    for _lang, (_head, _bul) in _MANUAL_310.items():
+        _secs = sprachen.MANUAL.get(_lang)
+        if isinstance(_secs, list) and not any(h == _head for h, _b in _secs):
+            _secs.append((_head, list(_bul)))
+except Exception:
+    traceback.print_exc()
 
 if __name__ == "__main__":
     main()

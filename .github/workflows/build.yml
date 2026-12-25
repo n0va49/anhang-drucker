@@ -53,6 +53,8 @@ jobs:
             if (-not (Select-String -Path "$out\selbsttest.txt" -Pattern "farbe ok")) { exit 1 }
             if (-not (Select-String -Path "$out\selbsttest.txt" -Pattern "ordner ok")) { exit 1 }
             if (Select-String -Path "$out\selbsttest.txt" -Pattern "windruck FEHLER") { exit 1 }
+            if (-not (Select-String -Path "$out\selbsttest.txt" -Pattern "ausrichtung ok")) { exit 1 }
+            if (Select-String -Path "$out\selbsttest.txt" -Pattern "windruck-quer FEHLER") { exit 1 }
           }
       - name: Ordner-Version zippen
         shell: pwsh

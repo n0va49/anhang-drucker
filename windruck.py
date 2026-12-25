@@ -27,6 +27,7 @@ DMCOLOR_COLOR = 2
 DMDUP_SIMPLEX = 1
 DMDUP_VERTICAL = 2          # Bindung an der langen Kante (Hochformat)
 DMORIENT_PORTRAIT = 1
+DMORIENT_LANDSCAPE = 2
 DM_OUT_BUFFER = 2
 DM_IN_BUFFER = 8
 DC_COPIES = 18
@@ -106,8 +107,8 @@ def _load():
     return _api
 
 
-def devmode(name, copies=1, collate=True, color=True, duplex=False):
-    """Druckereinstellungen des Treibers mit Farbe/Kopien/Duplex, vom Treiber geprüft.
+def devmode(name, copies=1, collate=True, color=True, duplex=False, landscape=False):
+    """Druckereinstellungen des Treibers mit Farbe/Kopien/Duplex/Ausrichtung, vom Treiber geprüft.
     Gibt (buffer, treiber_kopien) zurück; treiber_kopien False = Kopien selbst drucken."""
     api = _load()
     ws = api['ws']
@@ -125,7 +126,7 @@ def devmode(name, copies=1, collate=True, color=True, duplex=False):
         fields = struct.unpack_from('<I', src, _OFS_FIELDS)[0]
         max_copies = ws.DeviceCapabilitiesW(name, None, DC_COPIES, None, None)
         driver_copies = copies <= 1 or max_copies >= copies
-        struct.pack_into('<h', src, _OFS_ORIENT, DMORIENT_PORTRAIT)
+        struct.pack_into('<h', src, _OFS_ORIENT, DMORIENT_LANDSCAPE if landscape else DMORIENT_PORTRAIT)
         fields |= DM_ORIENTATION
         struct.pack_into('<h', src, _OFS_COLOR, DMCOLOR_COLOR if color else DMCOLOR_MONOCHROME)
         fields |= DM_COLOR
@@ -154,7 +155,8 @@ def color_mode_of(dm):
 class Job:
     """Ein Druckauftrag. Ablauf: start() → je Seite page(qimage) → end()."""
 
-    def __init__(self, name, docname, copies=1, collate=True, color=True, duplex=False, output=None):
+    def __init__(self, name, docname, copies=1, collate=True, color=True, duplex=False, output=None,
+                 landscape=False):
         self.name = name
         self.docname = docname or 'PrintPilot Mail'
         self.copies = max(1, int(copies or 1))
@@ -162,6 +164,7 @@ class Job:
         self.color = color
         self.duplex = duplex
         self.output = output
+        self.landscape = bool(landscape)
         self.hdc = None
         self.started = False
         self.driver_copies = True
@@ -170,7 +173,8 @@ class Job:
     # ---- Einrichtung (Fehler hier → Aufrufer kann auf Qt zurückfallen)
     def open(self):
         api = _load()
-        self._dm, self.driver_copies = devmode(self.name, self.copies, self.collate, self.color, self.duplex)
+        self._dm, self.driver_copies = devmode(self.name, self.copies, self.collate, self.color, self.duplex,
+                                                  self.landscape)
         self.hdc = api['gdi'].CreateDCW(None, self.name, None, ctypes.addressof(self._dm))
         if not self.hdc:
             raise OSError(ctypes.get_last_error(), 'CreateDC')
