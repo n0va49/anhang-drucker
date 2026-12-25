@@ -9096,6 +9096,19 @@ try:
 except Exception:
     traceback.print_exc()
 
+try:
+    sprachen.TR.setdefault('en', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Different per file ({n} files)')
+    sprachen.TR.setdefault('fr', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Différents selon le fichier ({n} fichiers)')
+    sprachen.TR.setdefault('es', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Distintos por archivo ({n} archivos)')
+    sprachen.TR.setdefault('it', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Diversi per file ({n} file)')
+    sprachen.TR.setdefault('pt', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Diferentes por ficheiro ({n} ficheiros)')
+    sprachen.TR.setdefault('nl', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Per bestand verschillend ({n} bestanden)')
+    sprachen.TR.setdefault('pl', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Różne dla każdego pliku ({n} plików)')
+    sprachen.TR.setdefault('ru', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Разные для каждого файла (файлов: {n})')
+    sprachen.TR.setdefault('tr', {}).setdefault('Je Datei verschieden ({n} Dateien)', 'Dosyaya göre farklı ({n} dosya)')
+except Exception:
+    traceback.print_exc()
+
 
 def _ausrichtung(win):
     cmb = getattr(win, 'cmb_orient', None)
@@ -9298,16 +9311,14 @@ def cs_abruf(basis, key, bekannte, pruefen, ausstehend, progress=None):
             with open(pfad, 'wb') as fh:
                 fh.write(inhalt)
             dateien.append({'nr': d.get('nr'), 'name': str(d.get('name') or os.path.basename(pfad))[:120],
-                            'typ': typ[0], 'pfad': pfad, 'seiten': d.get('seiten')})
+                            'typ': typ[0], 'pfad': pfad, 'seiten': d.get('seiten'),
+                            'optionen': cs_optionen(d.get('optionen') or a.get('optionen') or {})})
         cs_anfrage(basis, key, 'abgeholt', 'POST', {'id': aid})
         o = a.get('optionen') or {}
         erg['neu'].append({
             'id': aid, 'nummer': str(a.get('nummer') or '?')[:8], 'erstellt': a.get('erstellt') or '',
             'eingang': datetime.now().isoformat(timespec='seconds'),
-            'optionen': {'kopien': max(1, min(99, int(o.get('kopien') or 1))),
-                         'farbe': 'farbe' if o.get('farbe') == 'farbe' else 'sw',
-                         'seiten': 'beidseitig' if o.get('seiten') == 'beidseitig' else 'einseitig',
-                         'format': o.get('format') if o.get('format') in ('hoch', 'quer') else 'auto'},
+            'optionen': cs_optionen(o),
             'seiten_gesamt': a.get('seiten_gesamt'), 'dateien': dateien, 'ordner': ordner,
             'status': 'neu', 'dateien_weg': False})
     if pruefen:
@@ -9318,6 +9329,33 @@ def cs_abruf(basis, key, bekannte, pruefen, ausstehend, progress=None):
                 raise
             erg['hinweis'] = 'zustand'
     return erg
+
+
+def cs_optionen(o):
+    """Druckeinstellungen vom Server prüfen und vereinheitlichen."""
+    o = o if isinstance(o, dict) else {}
+    try:
+        kopien = max(1, min(99, int(o.get('kopien') or 1)))
+    except (TypeError, ValueError):
+        kopien = 1
+    return {'kopien': kopien,
+            'farbe': 'farbe' if o.get('farbe') == 'farbe' else 'sw',
+            'seiten': 'beidseitig' if o.get('seiten') == 'beidseitig' else 'einseitig',
+            'format': o.get('format') if o.get('format') in ('hoch', 'quer') else 'auto'}
+
+
+def cs_datei_optionen(job, f):
+    """Einstellungen einer Datei (ab Web-App 1.2 je Datei, sonst die des Auftrags)."""
+    return f.get('optionen') or job.get('optionen') or cs_optionen({})
+
+
+def cs_seiten_gesamt(job):
+    s = 0
+    for f in job.get('dateien', []):
+        if not f.get('seiten'):
+            return job.get('seiten_gesamt')
+        s += int(f['seiten']) * int(cs_datei_optionen(job, f).get('kopien', 1))
+    return s or job.get('seiten_gesamt')
 
 
 def _cs_optionen_text(o):
@@ -9438,7 +9476,7 @@ class CopyshopWindow(QWidget):
             namen = ', '.join(f.get('name', '') for f in j.get('dateien', []))
             if j.get('dateien_weg'):
                 namen = _('Dateien gelöscht') + (f' ({namen})' if namen and j.get('status') != 'kunde_geloescht' else '')
-            seiten = j.get('seiten_gesamt')
+            seiten = cs_seiten_gesamt(j)
             if j.get('seiten_gedruckt') is not None:
                 seiten_txt = _('{n} gedruckt').format(n=j['seiten_gedruckt'])
             else:
@@ -9446,7 +9484,11 @@ class CopyshopWindow(QWidget):
             status = _(_CS_STATUS_TEXT.get(j.get('status'), j.get('status') or ''))
             if j.get('status') == 'fehler' and j.get('fehler'):
                 status += ': ' + j['fehler'][:80]
-            werte = (j.get('nummer', ''), eingang, namen, seiten_txt, _cs_optionen_text(j.get('optionen', {})), status)
+            je = [cs_datei_optionen(j, f) for f in j.get('dateien', [])] or [j.get('optionen', {})]
+            gleich = all(x == je[0] for x in je)
+            einst_txt = _cs_optionen_text(je[0]) if gleich else _('Je Datei verschieden ({n} Dateien)').format(n=len(je))
+            einst_tip = '\n'.join(f"{f.get('name', '')}: {_cs_optionen_text(cs_datei_optionen(j, f))}" for f in j.get('dateien', []))
+            werte = (j.get('nummer', ''), eingang, namen, seiten_txt, einst_txt, status)
             for c, v in enumerate(werte):
                 it = QTableWidgetItem(v)
                 if c == 0:
@@ -9455,8 +9497,8 @@ class CopyshopWindow(QWidget):
                     f.setBold(True)
                     f.setPointSizeF(f.pointSizeF() * 1.25)
                     it.setFont(f)
-                if c == 2:
-                    it.setToolTip(namen)
+                if c in (2, 4):
+                    it.setToolTip(einst_tip or namen)
                 if j.get('dateien_weg'):
                     it.setForeground(Qt.gray)
                 elif c == 5 and j.get('status') == 'neu':
@@ -9703,9 +9745,9 @@ def cs_auto_drucken(win):
                 break
 
 
-def _cs_drucker(win, job):
-    """QPrinter für einen Copyshop-Auftrag mit den Einstellungen des Kunden."""
-    o = job.get('optionen', {})
+def _cs_drucker(win, job, o=None):
+    """QPrinter für eine Datei eines Copyshop-Auftrags mit den Einstellungen des Kunden."""
+    o = o or job.get('optionen', {})
     pr = QPrinter(QPrinter.HighResolution)
     name = ''
     fw = win._cs_win
@@ -9737,7 +9779,6 @@ def cs_drucken(win, job, interaktiv=True, parent=None):
         cs_dateien_loeschen(job)
         cs_anzeige(win)
         return True
-    o = job.get('optionen', {})
     job['status'] = 'druckt'
     job.pop('fehler', None)
     cs_melden(win, job, 'druckt', 0)
@@ -9748,13 +9789,14 @@ def cs_drucken(win, job, interaktiv=True, parent=None):
         for f in dateien:
             win.status(_('Copyshop-Auftrag {nummer}: drucke {datei} …').format(nummer=job['nummer'], datei=f['name']))
             QApplication.processEvents()
-            pr = _cs_drucker(win, job)
+            o = cs_datei_optionen(job, f)
+            pr = _cs_drucker(win, job, o)
             pr.setDocName(f"{job['nummer']} {f['name']}")
             n = print_files(pr, [(f['pfad'], f['typ'])], grayscale=(o.get('farbe') != 'farbe'),
                             header=None, orientation=o.get('format') or 'auto',
                             duplex=(o.get('seiten') == 'beidseitig'))
             del pr
-            gesamt += int(n or f.get('seiten') or 0)
+            gesamt += int(n or f.get('seiten') or 0) * int(o.get('kopien', 1))
             QApplication.processEvents()
             _QThread.msleep(150)
     except Exception as e:
@@ -9771,7 +9813,7 @@ def cs_drucken(win, job, interaktiv=True, parent=None):
         if interaktiv:
             QMessageBox.warning(parent or win, APP_NAME, _('Copyshop-Auftrag {nummer} konnte nicht gedruckt werden:').format(nummer=job['nummer']) + '\n\n' + fehler)
         return False
-    seiten = gesamt * int(o.get('kopien', 1))
+    seiten = gesamt
     job['status'] = 'gedruckt'
     job['seiten_gedruckt'] = seiten
     job['gedruckt_am'] = datetime.now().isoformat(timespec='seconds')
