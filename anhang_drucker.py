@@ -9109,6 +9109,28 @@ try:
 except Exception:
     traceback.print_exc()
 
+try:
+    sprachen.TR.setdefault('en', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'The files of job {nummer} are no longer on this PC (expired or deleted). Please ask the customer to send them again.')
+    sprachen.TR.setdefault('fr', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'Les fichiers de la commande {nummer} ne sont plus sur ce PC (expirés ou supprimés). Demandez au client de les renvoyer.')
+    sprachen.TR.setdefault('es', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'Los archivos del pedido {nummer} ya no están en este PC (caducados o eliminados). Pida al cliente que los envíe de nuevo.')
+    sprachen.TR.setdefault('it', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'I file dell’ordine {nummer} non sono più su questo PC (scaduti o eliminati). Chiedere al cliente di inviarli di nuovo.')
+    sprachen.TR.setdefault('pt', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'Os ficheiros do pedido {nummer} já não estão neste PC (expirados ou eliminados). Peça ao cliente que os envie novamente.')
+    sprachen.TR.setdefault('nl', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'De bestanden van opdracht {nummer} staan niet meer op deze pc (verlopen of verwijderd). Vraag de klant ze opnieuw te sturen.')
+    sprachen.TR.setdefault('pl', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'Pliki zlecenia {nummer} nie są już na tym komputerze (wygasły lub zostały usunięte). Poproś klienta o ponowne wysłanie.')
+    sprachen.TR.setdefault('ru', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', 'Файлов заказа {nummer} больше нет на этом ПК (истекли или удалены). Попросите клиента отправить их снова.')
+    sprachen.TR.setdefault('tr', {}).setdefault('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.', '{nummer} numaralı siparişin dosyaları artık bu bilgisayarda yok (süresi doldu veya silindi). Lütfen müşteriden tekrar göndermesini isteyin.')
+    sprachen.TR.setdefault('en', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail is already running (icon in the notification area next to the clock).')
+    sprachen.TR.setdefault('fr', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail est déjà ouvert (icône dans la zone de notification près de l’horloge).')
+    sprachen.TR.setdefault('es', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail ya se está ejecutando (icono en el área de notificación junto al reloj).')
+    sprachen.TR.setdefault('it', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail è già in esecuzione (icona nell’area di notifica accanto all’orologio).')
+    sprachen.TR.setdefault('pt', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'O PrintPilot Mail já está em execução (ícone na área de notificação junto ao relógio).')
+    sprachen.TR.setdefault('nl', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail is al actief (pictogram in het systeemvak naast de klok).')
+    sprachen.TR.setdefault('pl', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail już działa (ikona w obszarze powiadomień obok zegara).')
+    sprachen.TR.setdefault('ru', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail уже запущен (значок в области уведомлений рядом с часами).')
+    sprachen.TR.setdefault('tr', {}).setdefault('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).', 'PrintPilot Mail zaten çalışıyor (saatin yanındaki bildirim alanında simge).')
+except Exception:
+    traceback.print_exc()
+
 
 def _ausrichtung(win):
     cmb = getattr(win, 'cmb_orient', None)
@@ -9658,7 +9680,8 @@ def cs_aufraeumen(win):
         bekannt = {j['id'] for j in win._cs_jobs}
         for name in os.listdir(cs_ordner()):
             p = os.path.join(cs_ordner(), name)
-            if os.path.isdir(p) and name not in bekannt:
+            # nur alte Ordner: ein gerade laufender Abruf (oder ein zweites Fenster) schreibt evtl. noch hinein
+            if os.path.isdir(p) and name not in bekannt and os.path.getmtime(p) < time.time() - 3600:
                 shutil.rmtree(p, ignore_errors=True)
     except OSError:
         pass
@@ -9777,7 +9800,12 @@ def cs_drucken(win, job, interaktiv=True, parent=None):
     dateien = [f for f in job.get('dateien', []) if os.path.isfile(f.get('pfad', ''))]
     if not dateien:
         cs_dateien_loeschen(job)
+        if job.get('status') in ('neu', 'fehler'):
+            job['status'] = 'abgelaufen'
+        cs_speichern(win)
         cs_anzeige(win)
+        if interaktiv:
+            QMessageBox.information(parent or win, APP_NAME, _('Die Dateien von Auftrag {nummer} sind auf diesem PC nicht mehr vorhanden (abgelaufen oder gelöscht). Bitte den Kunden, sie noch einmal zu senden.').format(nummer=job.get('nummer', '')))
         return True
     job['status'] = 'druckt'
     job.pop('fehler', None)
@@ -10149,6 +10177,73 @@ def _fix_manual_310():
 
 
 _fix_manual_310()
+
+# ---- 3.10: PrintPilot Mail läuft nur einmal (sonst stören sich zwei Fenster gegenseitig) ----
+from PySide6.QtCore import QLockFile as _QLockFile310
+from PySide6.QtNetwork import QLocalServer as _QLocalServer310, QLocalSocket as _QLocalSocket310
+
+_INSTANZ_310 = {}
+
+
+def _instanz_name():
+    return 'PrintPilotMail-' + _hl310.sha1(os.path.abspath(data_dir()).lower().encode('utf-8')).hexdigest()[:12]
+
+
+_main_310_prev = main
+
+
+def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == '--selbsttest':
+        return _main_310_prev()
+    try:
+        os.makedirs(data_dir(), exist_ok=True)
+        lock = _QLockFile310(os.path.join(data_dir(), 'printpilot.lock'))
+        lock.setStaleLockTime(0)                 # Absturz: Sperre wird über die Prozess-ID erkannt und freigegeben
+        if not lock.tryLock(200):
+            sock = _QLocalSocket310()
+            sock.connectToServer(_instanz_name())
+            if sock.waitForConnected(800):
+                sock.write(b'zeigen')
+                sock.flush()
+                sock.waitForBytesWritten(800)
+                sock.disconnectFromServer()
+                return
+            _INSTANZ_310['app'] = QApplication(sys.argv)      # für die Meldung nötig
+            QMessageBox.information(None, APP_NAME, _('PrintPilot Mail läuft bereits (Symbol im Infobereich neben der Uhr).'))
+            return
+        _INSTANZ_310['lock'] = lock
+    except Exception:
+        traceback.print_exc()
+    return _main_310_prev()
+
+
+_init_310b_prev = MainWindow.__init__
+
+
+def _init_310b(self, *args, **kwargs):
+    _init_310b_prev(self, *args, **kwargs)
+    try:
+        srv = _QLocalServer310(self)
+        name = _instanz_name()
+        if not srv.listen(name):
+            _QLocalServer310.removeServer(name)  # Reste nach einem Absturz
+            srv.listen(name)
+
+        def zeigen():
+            c = srv.nextPendingConnection()
+            if c is not None:
+                c.disconnected.connect(c.deleteLater)
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
+        srv.newConnection.connect(zeigen)
+        self._instanz_server = srv
+    except Exception:
+        traceback.print_exc()
+
+
+MainWindow.__init__ = _init_310b
+
 
 # ---- Selbsttest 3.10: Ausrichtung (Qt und Windows-GDI) ------------------------
 _selftest_39 = selftest
