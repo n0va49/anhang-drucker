@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "4.0"
+APP_VERSION = "4.0.1"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -10143,11 +10143,11 @@ def _settings_init_310(self, parent, settings):
         hint.setStyleSheet('color: gray;')
         gv.addWidget(hint)
         f = QFormLayout()
-        self.ed_cs_url = QLineEdit(settings.get('copyshop_url') or '')
-        self.ed_cs_url.setPlaceholderText(_('z. B.') + ' ' + CS_STANDARD_URL)
+        self.ed_cs_url = QLineEdit(settings.get('copyshop_url') or '')      # leer, solange nichts eingetragen wurde
         self.ed_cs_key = QLineEdit()
         self.ed_cs_key.setEchoMode(QLineEdit.Password)
-        self.ed_cs_key.setPlaceholderText(_('gespeichert – zum Ändern neu eingeben') if settings.get('copyshop_key') else 'ppu_…')
+        if settings.get('copyshop_key'):
+            self.ed_cs_key.setPlaceholderText(_('gespeichert – zum Ändern neu eingeben'))
         self.ed_cs_key.setToolTip(_('Der API-Schlüssel beginnt mit „ppu_“. Sie finden ihn im Shop-Bereich der Web-Anwendung unter Einstellungen.'))
         f.addRow(_('Server-Adresse:'), self.ed_cs_url)
         f.addRow(_('API-Schlüssel:'), self.ed_cs_key)
