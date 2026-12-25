@@ -9083,6 +9083,19 @@ except Exception:
     traceback.print_exc()
 
 
+try:
+        sprachen.TR.setdefault('en', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Customer files are deleted {n} minutes after upload – on this PC too, and immediately if the customer deletes them. Please print promptly.')
+        sprachen.TR.setdefault('fr', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Les fichiers des clients sont supprimés {n} minutes après l’envoi – aussi sur ce PC, et immédiatement si le client les supprime. Veuillez imprimer rapidement.')
+        sprachen.TR.setdefault('es', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Los archivos de los clientes se eliminan {n} minutos después de subirlos, también en este PC, y de inmediato si el cliente los elimina. Imprima sin demora.')
+        sprachen.TR.setdefault('it', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'I file dei clienti vengono eliminati {n} minuti dopo il caricamento – anche su questo PC, e subito se il cliente li elimina. Stampare tempestivamente.')
+        sprachen.TR.setdefault('pt', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Os ficheiros dos clientes são eliminados {n} minutos após o envio – também neste PC, e de imediato se o cliente os eliminar. Imprima sem demora.')
+        sprachen.TR.setdefault('nl', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Klantbestanden worden {n} minuten na het uploaden verwijderd – ook op deze pc, en direct als de klant ze verwijdert. Druk ze tijdig af.')
+        sprachen.TR.setdefault('pl', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Pliki klientów są usuwane {n} minut po przesłaniu – także na tym komputerze, a od razu, jeśli klient je usunie. Drukuj bez zwłoki.')
+        sprachen.TR.setdefault('ru', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Файлы клиентов удаляются через {n} мин. после загрузки – и на этом ПК, а сразу, если клиент их удалит. Печатайте без промедления.')
+        sprachen.TR.setdefault('tr', {}).setdefault('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.', 'Müşteri dosyaları yüklendikten {n} dakika sonra silinir – bu bilgisayarda da; müşteri silerse hemen. Lütfen vakit kaybetmeden yazdırın.')
+except Exception:
+    traceback.print_exc()
+
 
 def _ausrichtung(win):
     cmb = getattr(win, 'cmb_orient', None)
@@ -9259,7 +9272,7 @@ def cs_abruf(basis, key, bekannte, pruefen, ausstehend, progress=None):
         except CsFehler as e:
             if e.code in (404, 410):           # Auftrag weg → Meldung erledigt
                 erg['gemeldet'].append(m)
-                erg['zustand'][m['id']] = 'geloescht' if e.kennung == 'vom_kunden_geloescht' else 'weg'
+                erg['zustand'][m['id']] = {'vom_kunden_geloescht': 'geloescht', 'abgelaufen': 'abgelaufen'}.get(e.kennung, 'weg')
             else:
                 erg['meldefehler'].append(m)
     erg['info'] = cs_anfrage(basis, key, 'info', timeout=15)
@@ -9458,8 +9471,11 @@ class CopyshopWindow(QWidget):
                 if j.get('status') in ('neu', 'fehler') and not j.get('dateien_weg'):
                     self.table.selectRow(r)
                     break
-        minuten = int((w._cs_info or {}).get('loeschen_nach_druck_minuten') or 15)
-        self.lbl_hinweis.setText(_('Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.').format(n=minuten))
+        minuten, ab = cs_loeschregel(w._cs_info)
+        if ab == 'upload':
+            self.lbl_hinweis.setText(_('Kundendateien werden {n} Minuten nach dem Hochladen gelöscht – auch auf diesem PC, und sofort, wenn der Kunde sie löscht. Bitte zeitnah drucken.').format(n=minuten))
+        else:
+            self.lbl_hinweis.setText(_('Kundendateien werden {n} Minuten nach dem Druck auch auf diesem PC gelöscht – sofort, wenn der Kunde sie löscht.').format(n=minuten))
         self.verbindung_zeigen()
         self.knoepfe()
 
@@ -9552,20 +9568,43 @@ def cs_melden(win, job, status, seiten=None, meldung=''):
     QTimer.singleShot(50, lambda: cs_tick(win, sofort=True))
 
 
+def cs_loeschregel(info):
+    """(minuten, ab): ab 'upload' = ab dem Hochladen (Web-App ab 1.1), 'druck' = ab dem Druck (1.0)."""
+    info = info or {}
+    if info.get('loeschen_nach_minuten'):
+        return int(info['loeschen_nach_minuten']), info.get('loeschen_ab') or 'upload'
+    if info.get('loeschen_nach_druck_minuten'):
+        return int(info['loeschen_nach_druck_minuten']), 'druck'
+    return 15, 'upload'
+
+
+def _cs_zeit(text):
+    """ISO-Zeit als lokale, naive datetime (Server sendet Zeitzone mit)."""
+    t = datetime.fromisoformat(text)
+    if t.tzinfo is not None:
+        t = t.astimezone().replace(tzinfo=None)
+    return t
+
+
 def cs_aufraeumen(win):
-    """Lokale Dateien 15 Minuten (laut Server) nach dem Druck löschen, Einträge nach 24 h entfernen."""
-    minuten = int((win._cs_info or {}).get('loeschen_nach_druck_minuten') or 15)
+    """Lokale Kopien zur selben Zeit wie auf dem Server löschen, Einträge nach 24 h entfernen."""
+    minuten, ab = cs_loeschregel(win._cs_info)
     jetzt = datetime.now()
     geaendert = False
     for j in list(win._cs_jobs):
         try:
-            if not j.get('dateien_weg') and j.get('gedruckt_am'):
-                if (jetzt - datetime.fromisoformat(j['gedruckt_am'])).total_seconds() >= minuten * 60:
+            if not j.get('dateien_weg') and j.get('status') != 'druckt':
+                start = None
+                if ab == 'upload':
+                    start = j.get('erstellt') or j.get('eingang')
+                elif j.get('gedruckt_am'):
+                    start = j['gedruckt_am']
+                if start and (jetzt - _cs_zeit(start)).total_seconds() >= minuten * 60:
                     cs_dateien_loeschen(j)
+                    if j.get('status') in ('neu', 'fehler'):
+                        j['status'] = 'abgelaufen'
                     geaendert = True
-            alt = datetime.fromisoformat(j.get('eingang') or j.get('erstellt') or jetzt.isoformat())
-            if alt.tzinfo is not None:
-                alt = alt.replace(tzinfo=None)
+            alt = _cs_zeit(j.get('eingang') or j.get('erstellt') or jetzt.isoformat())
             if (jetzt - alt).total_seconds() > 24 * 3600:
                 cs_dateien_loeschen(j)
                 win._cs_jobs.remove(j)
@@ -9617,7 +9656,8 @@ def cs_tick(win, sofort=False):
         win._cs_jobs = neu[::-1] + win._cs_jobs if neu else win._cs_jobs
         for aid, z in (erg.get('zustand') or {}).items():
             for j in win._cs_jobs:
-                if j['id'] == aid and not j.get('dateien_weg') and z in ('geloescht', 'weg'):
+                if j['id'] == aid and not j.get('dateien_weg') and z in ('geloescht', 'weg', 'abgelaufen') \
+                        and j.get('status') != 'druckt':
                     cs_dateien_loeschen(j)
                     j['status'] = 'kunde_geloescht' if z == 'geloescht' else (
                         j['status'] if j.get('status') == 'gedruckt' else 'abgelaufen')
