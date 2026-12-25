@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "3.10.0"
+APP_VERSION = "4.0"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -9131,6 +9131,28 @@ try:
 except Exception:
     traceback.print_exc()
 
+try:
+    sprachen.TR.setdefault('en', {}).setdefault('Wie Hauptfenster ({drucker})', 'Same as main window ({drucker})')
+    sprachen.TR.setdefault('fr', {}).setdefault('Wie Hauptfenster ({drucker})', 'Comme la fenêtre principale ({drucker})')
+    sprachen.TR.setdefault('es', {}).setdefault('Wie Hauptfenster ({drucker})', 'Igual que la ventana principal ({drucker})')
+    sprachen.TR.setdefault('it', {}).setdefault('Wie Hauptfenster ({drucker})', 'Come la finestra principale ({drucker})')
+    sprachen.TR.setdefault('pt', {}).setdefault('Wie Hauptfenster ({drucker})', 'Igual à janela principal ({drucker})')
+    sprachen.TR.setdefault('nl', {}).setdefault('Wie Hauptfenster ({drucker})', 'Zoals hoofdvenster ({drucker})')
+    sprachen.TR.setdefault('pl', {}).setdefault('Wie Hauptfenster ({drucker})', 'Jak w oknie głównym ({drucker})')
+    sprachen.TR.setdefault('ru', {}).setdefault('Wie Hauptfenster ({drucker})', 'Как в главном окне ({drucker})')
+    sprachen.TR.setdefault('tr', {}).setdefault('Wie Hauptfenster ({drucker})', 'Ana penceredeki gibi ({drucker})')
+    sprachen.TR.setdefault('en', {}).setdefault('z. B.', 'e.g.')
+    sprachen.TR.setdefault('fr', {}).setdefault('z. B.', 'p. ex.')
+    sprachen.TR.setdefault('es', {}).setdefault('z. B.', 'p. ej.')
+    sprachen.TR.setdefault('it', {}).setdefault('z. B.', 'ad es.')
+    sprachen.TR.setdefault('pt', {}).setdefault('z. B.', 'p. ex.')
+    sprachen.TR.setdefault('nl', {}).setdefault('z. B.', 'bijv.')
+    sprachen.TR.setdefault('pl', {}).setdefault('z. B.', 'np.')
+    sprachen.TR.setdefault('ru', {}).setdefault('z. B.', 'напр.')
+    sprachen.TR.setdefault('tr', {}).setdefault('z. B.', 'ör.')
+except Exception:
+    traceback.print_exc()
+
 
 def _ausrichtung(win):
     cmb = getattr(win, 'cmb_orient', None)
@@ -9398,8 +9420,9 @@ class CopyshopWindow(QWidget):
     COLS = ('Nr.', 'Eingang', 'Dateien', 'Seiten', 'Druckeinstellungen', 'Status')
 
     def __init__(self, win):
-        super().__init__(win, Qt.Window)
+        super().__init__(None, Qt.Window)        # eigenständig: unabhängig vom Hauptfenster minimierbar
         self.win = win
+        self.setAttribute(Qt.WA_QuitOnClose, False)
         self.setWindowTitle(_('Copyshop – Aufträge vom Handy') + ' – ' + APP_NAME)
         try:
             self.setWindowIcon(app_icon())
@@ -9429,20 +9452,38 @@ class CopyshopWindow(QWidget):
         for c in range(len(self.COLS)):
             hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(2, QHeaderView.Stretch)
+        hh.setDefaultAlignment(Qt.AlignCenter)
+        self.table.setWordWrap(False)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().setDefaultSectionSize(max(30, self.table.fontMetrics().height() + 14))
+        try:
+            self.table.setItemDelegate(_TableDelegate391(self.table))     # kein blauer Fokus-Rahmen um einzelne Zellen
+        except Exception:
+            pass
+        pal = self.table.palette()
+        for grp in (QPalette.Active, QPalette.Inactive):                 # Auswahl sieht immer gleich aus
+            pal.setColor(grp, QPalette.Highlight, QColor(31, 95, 214, 70))
+            pal.setColor(grp, QPalette.HighlightedText, pal.color(QPalette.Active, QPalette.Text))
+        self.table.setPalette(pal)
+        self.table.setStyleSheet('QTableWidget { outline: 0; }')
         self.table.itemSelectionChanged.connect(self.knoepfe)
+        sc = QShortcut(QKeySequence(Qt.Key_Delete), self.table)
+        sc.setContext(Qt.WidgetWithChildrenShortcut)
+        sc.activated.connect(self.entfernen)
         lay.addWidget(self.table, 1)
 
         unten = QHBoxLayout()
         unten.addWidget(QLabel(_('Drucker:')))
         self.cmb_drucker = QComboBox()
-        _kurze_druckerwahl(self.cmb_drucker)
-        namen = QPrinterInfo.availablePrinterNames()
-        self.cmb_drucker.addItems(namen or [_('(kein Drucker gefunden)')])
-        want = win.settings.get('copyshop_drucker') or win.cmb_printer.currentText()
-        if want in namen:
-            self.cmb_drucker.setCurrentText(want)
-        _druckertip(self.cmb_drucker)
-        self.cmb_drucker.currentTextChanged.connect(self._drucker_gewaehlt)
+        self.cmb_drucker.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.cmb_drucker.setMinimumContentsLength(30)
+        self.cmb_drucker.setMaximumWidth(self.cmb_drucker.fontMetrics().horizontalAdvance('M' * 26) + 40)
+        self.drucker_fuellen()
+        self.cmb_drucker.currentIndexChanged.connect(self._drucker_gewaehlt)
+        try:
+            win.cmb_printer.currentTextChanged.connect(lambda _t: self.drucker_fuellen())
+        except Exception:
+            pass
         unten.addWidget(self.cmb_drucker)
         self.cb_auto = QCheckBox(_('Neue Aufträge automatisch drucken'))
         self.cb_auto.setChecked(bool(win.settings.get('copyshop_auto', False)))
@@ -9465,9 +9506,34 @@ class CopyshopWindow(QWidget):
         lay.addWidget(self.lbl_hinweis)
         self.aktualisieren()
 
-    def _drucker_gewaehlt(self, name):
-        self.win.settings['copyshop_drucker'] = name
+    def drucker_fuellen(self):
+        """Erster Eintrag folgt dem Drucker des Hauptfensters; andere Drucker sind wählbar."""
+        c = self.cmb_drucker
+        c.blockSignals(True)
+        c.clear()
+        haupt = self.win.cmb_printer.currentText()
+        c.addItem(_('Wie Hauptfenster ({drucker})').format(drucker=haupt), '')
+        for n in QPrinterInfo.availablePrinterNames():
+            c.addItem(n, n)
+        eigen = self.win.settings.get('copyshop_drucker_eigen') or ''
+        i = c.findData(eigen) if eigen else 0
+        c.setCurrentIndex(i if i >= 0 else 0)
+        c.blockSignals(False)
+        c.setToolTip(_('Drucker:') + ' ' + self.drucker_name())
+        try:
+            v = c.view()
+            v.setMinimumWidth(max((c.fontMetrics().horizontalAdvance(c.itemText(k)) for k in range(c.count())), default=0) + 40)
+        except Exception:
+            pass
+
+    def drucker_name(self):
+        return self.cmb_drucker.currentData() or self.win.cmb_printer.currentText()
+
+    def _drucker_gewaehlt(self, _i):
+        self.win.settings['copyshop_drucker_eigen'] = self.cmb_drucker.currentData() or ''
+        self.win.settings.pop('copyshop_drucker', None)
         save_json(SETTINGS_FILE(), self.win.settings)
+        self.cmb_drucker.setToolTip(_('Drucker:') + ' ' + self.drucker_name())
 
     def _auto_gewaehlt(self, an):
         self.win.settings['copyshop_auto'] = bool(an)
@@ -9521,6 +9587,8 @@ class CopyshopWindow(QWidget):
                     it.setFont(f)
                 if c in (2, 4):
                     it.setToolTip(einst_tip or namen)
+                if c in (1, 3):
+                    it.setTextAlignment(Qt.AlignCenter)
                 if j.get('dateien_weg'):
                     it.setForeground(Qt.gray)
                 elif c == 5 and j.get('status') == 'neu':
@@ -9591,12 +9659,12 @@ class CopyshopWindow(QWidget):
 
 
 def cs_konfiguriert(settings):
-    return bool(settings.get('copyshop_an') and cs_basis_url(settings.get('copyshop_url') or CS_STANDARD_URL)
+    return bool(settings.get('copyshop_an') and cs_basis_url(settings.get('copyshop_url') or '')
                 and settings.get('copyshop_key'))
 
 
 def cs_zugang(settings):
-    basis = cs_basis_url(settings.get('copyshop_url') or CS_STANDARD_URL)
+    basis = cs_basis_url(settings.get('copyshop_url') or '')
     try:
         key = unprotect_secret(settings.get('copyshop_key') or '')
     except Exception:
@@ -9746,17 +9814,20 @@ def cs_tick(win, sofort=False):
 
 
 def _cs_neu_melden(win, neu):
-    nummern = ', '.join(j['nummer'] for j in neu)
+    """Neuer Auftrag: keine Windows-Benachrichtigung – das Copyshop-Fenster blinkt in der Taskleiste."""
+    if not win.settings.get('copyshop_an'):
+        return
+    if win._cs_win is None:
+        win._cs_win = CopyshopWindow(win)
+    fw = win._cs_win
+    fw.aktualisieren()
+    if not fw.isVisible():
+        fw.showMinimized()                       # nicht in den Vordergrund drängen
     try:
-        if win.tray:
-            win.tray.showMessage(APP_NAME, _('Neuer Copyshop-Auftrag: {nummern}').format(nummern=nummern), app_icon(), 8000)
+        if fw.isMinimized() or not fw.isActiveWindow():
+            QApplication.alert(fw, 0)            # blinkt, bis das Fenster geöffnet wird
     except Exception:
         pass
-    try:
-        QApplication.beep()
-    except Exception:
-        pass
-    cs_fenster(win, nach_vorne=True)
     if win.settings.get('copyshop_auto'):
         QTimer.singleShot(200, lambda: cs_auto_drucken(win))
 
@@ -9772,11 +9843,7 @@ def _cs_drucker(win, job, o=None):
     """QPrinter für eine Datei eines Copyshop-Auftrags mit den Einstellungen des Kunden."""
     o = o or job.get('optionen', {})
     pr = QPrinter(QPrinter.HighResolution)
-    name = ''
-    fw = win._cs_win
-    if fw is not None:
-        name = fw.cmb_drucker.currentText()
-    name = name or win.settings.get('copyshop_drucker') or win.cmb_printer.currentText()
+    name = win.settings.get('copyshop_drucker_eigen') or win.cmb_printer.currentText()
     if name in QPrinterInfo.availablePrinterNames():
         pr.setPrinterName(name)
     pr.setCopyCount(int(o.get('kopien', 1)))
@@ -9882,7 +9949,7 @@ def cs_fenster(win, nach_vorne=False):
 def cs_anwenden(win):
     """Nach Start oder Einstellungen: Abruf starten/stoppen, Knopf und Fenster ein-/ausblenden."""
     an = bool(win.settings.get('copyshop_an'))
-    for w in (getattr(win, 'btn_copyshop', None), getattr(win, 'act_copyshop', None)):
+    for w in (getattr(win, 'btn_copyshop', None), getattr(win, 'act_copyshop', None), getattr(win, 'act_copyshop_tray', None)):
         if w is not None:
             w.setVisible(an)
     if an:
@@ -9991,6 +10058,15 @@ def _init_310(self, *args, **kwargs):
                 acts = menu.actions()
                 menu.insertAction(acts[1] if len(acts) > 1 else None, self.act_copyshop)
                 break
+        try:
+            if self.tray is not None and self.tray.contextMenu() is not None:
+                tm = self.tray.contextMenu()
+                self.act_copyshop_tray = QAction(_('Copyshop-Aufträge …'), tm)
+                self.act_copyshop_tray.triggered.connect(lambda _c=False: cs_fenster(self, nach_vorne=True))
+                acts = tm.actions()
+                tm.insertAction(acts[1] if len(acts) > 1 else None, self.act_copyshop_tray)
+        except Exception:
+            traceback.print_exc()
         cs_anwenden(self)
         if self.settings.get('copyshop_an'):
             QTimer.singleShot(1500, lambda: self.isVisible() and cs_fenster(self))
@@ -9999,6 +10075,40 @@ def _init_310(self, *args, **kwargs):
 
 
 MainWindow.__init__ = _init_310
+
+
+def _cs_schliessen(win):
+    fw = getattr(win, '_cs_win', None)
+    if fw is not None:
+        try:
+            fw.hide()
+            fw.deleteLater()
+        except Exception:
+            pass
+        win._cs_win = None
+
+
+_quit_310_prev = MainWindow.quit_app
+
+
+def _quit_310(self, *args, **kwargs):
+    _cs_schliessen(self)
+    return _quit_310_prev(self, *args, **kwargs)
+
+
+MainWindow.quit_app = _quit_310
+
+_close_310_prev = MainWindow.closeEvent
+
+
+def _close_310(self, ev):
+    _close_310_prev(self, ev)
+    if ev.isAccepted():                          # Programm wird beendet (nicht nur in den Infobereich)
+        _cs_schliessen(self)
+        QApplication.instance().quit()
+
+
+MainWindow.closeEvent = _close_310
 
 _on_settings_310_prev = MainWindow.on_settings
 
@@ -10033,8 +10143,8 @@ def _settings_init_310(self, parent, settings):
         hint.setStyleSheet('color: gray;')
         gv.addWidget(hint)
         f = QFormLayout()
-        self.ed_cs_url = QLineEdit(settings.get('copyshop_url') or CS_STANDARD_URL)
-        self.ed_cs_url.setPlaceholderText(CS_STANDARD_URL)
+        self.ed_cs_url = QLineEdit(settings.get('copyshop_url') or '')
+        self.ed_cs_url.setPlaceholderText(_('z. B.') + ' ' + CS_STANDARD_URL)
         self.ed_cs_key = QLineEdit()
         self.ed_cs_key.setEchoMode(QLineEdit.Password)
         self.ed_cs_key.setPlaceholderText(_('gespeichert – zum Ändern neu eingeben') if settings.get('copyshop_key') else 'ppu_…')
