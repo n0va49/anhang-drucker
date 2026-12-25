@@ -9298,7 +9298,12 @@ def cs_abruf(basis, key, bekannte, pruefen, ausstehend, progress=None):
             'seiten_gesamt': a.get('seiten_gesamt'), 'dateien': dateien, 'ordner': ordner,
             'status': 'neu', 'dateien_weg': False})
     if pruefen:
-        erg['zustand'].update(cs_anfrage(basis, key, 'zustand', params={'ids': ','.join(pruefen[:200])}).get('zustand') or {})
+        try:
+            erg['zustand'].update(cs_anfrage(basis, key, 'zustand', params={'ids': ','.join(pruefen[:200])}).get('zustand') or {})
+        except CsFehler as e:
+            if e.code != 400:              # ältere Web-App ohne „zustand“: Abruf trotzdem erfolgreich
+                raise
+            erg['hinweis'] = 'zustand'
     return erg
 
 
