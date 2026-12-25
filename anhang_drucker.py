@@ -40,7 +40,7 @@ from icon_data import ICON_PNG
 from sprachen import _
 
 APP_NAME = "PrintPilot Mail"
-APP_VERSION = "4.0.1"
+APP_VERSION = "4.0.2"
 TRIAL_DAYS = 14
 SHOP_URL = "https://printpilot-mail.de/#preise"
 COPYRIGHT_HOLDER = "N0VA49"
@@ -1035,9 +1035,20 @@ def set_autostart(enabled, hidden):
                 pass
 
 
+def _pyi_umgebung_bereinigen():
+    """Entfernt interne PyInstaller-Variablen, damit ein neu gestartetes PrintPilot
+    nicht den (beim Beenden gelöschten) Temp-Ordner _MEI… der alten Instanz benutzt
+    („Failed to load Python DLL“)."""
+    for k in list(os.environ):
+        if k.upper().startswith('_PYI_') or k.upper() in ('_MEIPASS2', '_PYI_SPLASH_IPC'):
+            os.environ.pop(k, None)
+    os.environ['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+
+
 def restart_program():
     from PySide6.QtCore import QProcess
     cmd = own_command()
+    _pyi_umgebung_bereinigen()
     QProcess.startDetached(cmd[0], cmd[1:])
     QApplication.instance().quit()
 
@@ -4663,6 +4674,9 @@ def prepare_update(info, progress=None):
 
     wait = [
         '@echo off', 'chcp 65001 >nul',
+        # Variablen der alten Einzeldatei-Instanz nicht an die neue Version vererben
+        'set "_MEIPASS2="', 'set "_PYI_APPLICATION_HOME_DIR="', 'set "_PYI_ARCHIVE_FILE="',
+        'set "_PYI_PARENT_PROCESS_LEVEL="', 'set "_PYI_SPLASH_IPC="', 'set "PYINSTALLER_RESET_ENVIRONMENT=1"',
         ':warte',
         f'tasklist /NH /FI "PID eq {pid}" 2>nul | find " {pid} " >nul && (ping -n 2 127.0.0.1 >nul & goto warte)',
     ]
@@ -4764,6 +4778,7 @@ def _do_install(win, info):
     except Exception:
         pass
     try:
+        _pyi_umgebung_bereinigen()
         _launch_installer(cmd, elevate)
     except Exception as e:
         QMessageBox.warning(win, APP_NAME, _('Update konnte nicht geladen werden: {fehler}').format(fehler=e))
