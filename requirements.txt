@@ -5,3 +5,7 @@ cryptography
 google-api-python-client
 google-auth-oauthlib
 pyinstaller
+winrt-runtime~=4.2; sys_platform == "win32"
+winrt-Windows.ApplicationModel; sys_platform == "win32"
+winrt-Windows.ApplicationModel.Activation; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"

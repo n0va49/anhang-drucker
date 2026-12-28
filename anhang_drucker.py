@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox,
 
 import lizenz
 import sprachen
+import store_modus
 from icon_data import ICON_PNG
 from sprachen import _
 
@@ -73,6 +74,8 @@ def app_dir():
 def data_dir():
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     d = os.path.join(base, "PrintPilotMail")
+    if store_modus.ist_store():
+        return store_modus.daten_ordner(d)
     old = os.path.join(base, "AnhangDrucker")  # Daten der Vorversion übernehmen
     if not os.path.exists(d) and os.path.isdir(old):
         try:
@@ -1022,6 +1025,13 @@ def own_command(extra_args=()):
 def set_autostart(enabled, hidden):
     if os.name != "nt":
         return
+    if store_modus.ist_store():
+        try:
+            store_modus.autostart_setzen(enabled)
+        except store_modus.AutostartGesperrt:
+            raise RuntimeError(_("Der Autostart ist in Windows abgeschaltet. Bitte in den Windows-Einstellungen "
+                                 "unter „Apps → Autostart“ für PrintPilot Mail einschalten."))
+        return
     import subprocess
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
@@ -1086,7 +1096,13 @@ class SettingsDialog(QDialog):
         g2 = QGroupBox(_("Allgemein"))
         v2 = QVBoxLayout(g2)
         self.cb_autostart = QCheckBox(_("Mit Windows starten"))
-        self.cb_autostart.setChecked(settings.get("autostart", False))
+        autostart = settings.get("autostart", False)
+        if store_modus.ist_store():  # kann auch in den Windows-Einstellungen umgeschaltet werden
+            try:
+                autostart = store_modus.autostart_aktiv()
+            except Exception:
+                traceback.print_exc()
+        self.cb_autostart.setChecked(autostart)
         self.cb_hidden = QCheckBox(_("Beim Windows-Start nur im Infobereich (neben der Uhr) starten"))
         self.cb_hidden.setChecked(settings.get("autostart_hidden", True))
         self.cb_tray = QCheckBox(_("Beim Schließen im Infobereich weiterlaufen"))
@@ -4855,7 +4871,7 @@ def _init_upd(self, *args, **kwargs):
         for act in self.menuBar().actions():
             if act.text().replace('&', '') == '?':
                 m_help = act.menu()
-        if m_help is not None:
+        if m_help is not None and not store_modus.ist_store():  # Store-Version: Updates über den Store
             acts = m_help.actions()
             about = acts[-1] if acts else None
             a_chk = QAction(_('Nach Updates suchen …'), self)
@@ -4878,7 +4894,8 @@ def _init_upd(self, *args, **kwargs):
     except Exception:
         traceback.print_exc()
     try:
-        if self.settings.get('update_auto', True) and _install_mode() is not None:
+        if (self.settings.get('update_auto', True) and _install_mode() is not None
+                and not store_modus.ist_store()):
             last = int(self.settings.get('update_last_check') or 0)
             if time.time() - last > UPDATE_CHECK_INTERVAL:
                 QTimer.singleShot(15000, lambda: self.check_updates(True))
@@ -10424,6 +10441,62 @@ try:
             _secs.append((_head, list(_bul)))
 except Exception:
     traceback.print_exc()
+
+
+# ===========================================================================
+# Microsoft-Store-Version (siehe store_modus.py)
+# ===========================================================================
+_AUTOSTART_AUS = 'Der Autostart ist in Windows abgeschaltet. Bitte in den Windows-Einstellungen unter „Apps → Autostart“ für PrintPilot Mail einschalten.'
+for _lang, _txt in {
+    'en': 'Startup is turned off in Windows. Please turn it on for PrintPilot Mail in Windows Settings under “Apps → Startup”.',
+    'fr': 'Le démarrage automatique est désactivé dans Windows. Activez-le pour PrintPilot Mail dans les paramètres Windows, sous « Applications → Démarrage ».',
+    'es': 'El inicio automático está desactivado en Windows. Actívelo para PrintPilot Mail en la configuración de Windows, en «Aplicaciones → Inicio».',
+    'it': 'L’avvio automatico è disattivato in Windows. Attivarlo per PrintPilot Mail nelle impostazioni di Windows, in «App → Avvio».',
+    'pt': 'O arranque automático está desativado no Windows. Ative-o para o PrintPilot Mail nas definições do Windows, em «Aplicações → Arranque».',
+    'nl': 'Automatisch opstarten is uitgeschakeld in Windows. Schakel het voor PrintPilot Mail in via de Windows-instellingen onder „Apps → Opstarten”.',
+    'pl': 'Autostart jest wyłączony w systemie Windows. Włącz go dla PrintPilot Mail w ustawieniach systemu Windows: „Aplikacje → Autostart”.',
+    'ru': 'Автозапуск отключён в Windows. Включите его для PrintPilot Mail в параметрах Windows: «Приложения → Автозагрузка».',
+    'tr': 'Otomatik başlatma Windows’ta kapalı. Windows ayarlarında „Uygulamalar → Başlangıç“ bölümünden PrintPilot Mail için açın.',
+}.items():
+    sprachen.TR.setdefault(_lang, {})[_AUTOSTART_AUS] = _txt
+
+_selftest_vor_store = selftest
+
+
+def selftest(out_dir):
+    _selftest_vor_store(out_dir)
+    if not store_modus.ist_store():
+        return
+    try:
+        with open(os.path.join(data_dir(), 'selbsttest.tmp'), 'w') as f:
+            f.write('ok')
+        os.remove(f.name)
+        store_modus.durch_autostart_gestartet()
+        store_modus.autostart_setzen(True)
+        an = store_modus.autostart_aktiv()
+        store_modus.autostart_setzen(False)
+        if not an or store_modus.autostart_aktiv():
+            raise RuntimeError('Autostart lässt sich nicht umschalten')
+        zeile = 'store ok, %s, daten=%s' % (store_modus.paket_familie(), data_dir())
+    except Exception:
+        zeile = 'store FEHLER\n' + traceback.format_exc()
+    with open(os.path.join(out_dir, 'selbsttest.txt'), 'a', encoding='utf-8') as f:
+        f.write('\n' + zeile)
+
+
+_main_vor_store = main
+
+
+def main():
+    if store_modus.ist_store() and '--selbsttest' not in sys.argv:
+        try:
+            if (load_json(SETTINGS_FILE(), {}).get('autostart_hidden', True)
+                    and store_modus.durch_autostart_gestartet()):
+                sys.argv.append('--minimiert')
+        except Exception:
+            traceback.print_exc()
+    return _main_vor_store()
+
 
 if __name__ == "__main__":
     main()
