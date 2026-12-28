@@ -26,3 +26,11 @@ Das Programm prüft einmal am Tag (und über „? → Nach Updates suchen …“
 
 - `SUPPORT_EMAIL` – Support-Adresse, wird im Programm (Fußzeile, Hilfe, Über-Dialog) angezeigt
 - `SHOP_URL` – Link zur Kauf-/Verlängerungsseite
+
+## Microsoft Store
+
+Der Workflow `store.yml` baut `PrintPilotMail.msix` und Bildschirmfotos als Build-Artefakt „Store-Paket“ und testet das Paket installiert unter Windows. Das Paket bleibt unsigniert, Microsoft signiert es nach der Prüfung.
+
+- `store/identitaet.json` – Name, Publisher und Anzeigename genau wie im Partner Center unter „Produktidentität“
+- `store/AppxManifest.xml` – Paketmanifest, Version kommt aus `APP_VERSION`
+- `store_modus.py` – Unterschiede der Store-Version: Updates über den Store, Autostart über Windows, Daten im Paketordner
